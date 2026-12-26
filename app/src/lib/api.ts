@@ -1,4 +1,4 @@
-// One client for the FieldIQ API. Reads are kept on the phone for when signal
+// One client for the Thadam360 API. Reads are kept on the phone for when signal
 // drops. Visit writes wait in an ordered outbox and carry a stable
 // Idempotency-Key, so sending one twice changes nothing.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,7 +33,7 @@ export async function request(method: string, path: string, o: Options = {}): Pr
     text = await res.text();
   } catch { throw new Offline(); } finally { clearTimeout(timer); }
   let data: any = null;
-  try { data = text ? JSON.parse(text) : null; } catch { throw new ApiError(res.status, 'bad_reply', 'That address did not answer like a FieldIQ server'); }
+  try { data = text ? JSON.parse(text) : null; } catch { throw new ApiError(res.status, 'bad_reply', 'That address did not answer like a Thadam360 server'); }
   if (res.ok) return data;
   if (res.status === 401 && data?.error?.code === 'unauthenticated' && used && used === session?.token) onSignedOut();
   throw new ApiError(res.status, data?.error?.code ?? 'internal', data?.error?.message ?? 'Something went wrong', data?.error?.details, data?.current);

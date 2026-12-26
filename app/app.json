@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "FieldIQ",
-    "slug": "fieldiq",
+    "name": "Thadam360",
+    "slug": "thadam360",
     "version": "1.0.0",
     "scheme": "fieldiq",
     "orientation": "portrait",
@@ -14,10 +14,10 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.fieldiq.mobile"
+      "bundleIdentifier": "app.thadam360.mobile"
     },
     "android": {
-      "package": "app.fieldiq.mobile",
+      "package": "app.thadam360.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#050A1F",
         "foregroundImage": "./assets/adaptive-icon.png"
@@ -48,14 +48,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "FieldIQ uses the camera to scan the counter sticker.",
+          "cameraPermission": "Thadam360 uses the camera to scan the counter sticker.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "FieldIQ checks that you are at the shop when you check in and out."
+          "locationWhenInUsePermission": "Thadam360 checks that you are at the shop when you check in and out."
         }
       ],
       [
@@ -69,7 +69,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "FieldIQ uses the microphone to record voice visit notes."
+          "microphonePermission": "Thadam360 uses the microphone to record voice visit notes."
         }
       ]
     ]

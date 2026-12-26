@@ -30,7 +30,7 @@ export default function SignIn() {
             <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M7 5.5h10v2.6H9.6V11H14v2.6H9.6v4.9H7zM15.4 15.9H18v2.6h-2.6z" fill={color.brandInk} /></Svg>
             </View>
-            <T v="heading" c={color.white}>FieldIQ</T>
+            <T v="heading" c={color.white}>Thadam360</T>
           </View>
           <T v="titleL" c={color.white} accessibilityRole="header">{manager ? 'See which visits you can trust.' : 'Plan the beat. Prove the visit.'}</T>
           <T v="small" c={color.nightMuted} style={{ marginTop: space.x1 }}>{manager ? 'Pipeline integrity, team progress & follow-ups.' : 'Smart routing, verified check-ins & voice notes.'}</T>
@@ -49,7 +49,7 @@ export default function SignIn() {
           </View>
           <View style={{ marginTop: space.x2 }}>
             <More label="Server address" open={!base}>
-              <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.20:4000" hint="Your FieldIQ server prints this when it starts." />
+              <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.20:4000" hint="Your Thadam360 server prints this when it starts." />
               <Secondary label="Save address" disabled={url === base} onPress={() => setBase(url)} />
             </More>
           </View>

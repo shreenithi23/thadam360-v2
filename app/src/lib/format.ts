@@ -29,7 +29,7 @@ export const EXCEPTION: Record<string, string> = {
   no_checkout: 'Never checked out', qr_mismatch: 'Sticker is for a different outlet', outside_territory: 'Outside own territory', clock_skew: 'Phone clock is wrong',
   gps_mock: 'Phone reported a fake location', checkout_far: 'Checked out away from the shop', short_visit: 'Under 2 minutes',
 };
-export const QR: Record<string, string> = { match: 'Match', mismatch: 'Wrong outlet', revoked: 'Old sticker', unknown_token: 'Not a FieldIQ sticker', not_scanned: 'Not scanned' };
+export const QR: Record<string, string> = { match: 'Match', mismatch: 'Wrong outlet', revoked: 'Old sticker', unknown_token: 'Not a Thadam360 sticker', not_scanned: 'Not scanned' };
 export const LABEL: Record<string, { name: string; tone: 'positive' | 'warning' | 'danger' }> = {
   corroborated: { name: 'Proven', tone: 'positive' }, partial: { name: 'Partly proven', tone: 'warning' }, self_reported: { name: 'Self-reported', tone: 'danger' },
 };
