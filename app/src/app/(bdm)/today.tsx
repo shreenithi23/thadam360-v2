@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ArrowRight, Check, CloudOff, Pencil, Play, RefreshCw, X } from 'lucide-react-native';
-import { View } from 'react-native';
+import { ArrowRight, Calendar, Check, CloudOff, Navigation, Pencil, Play, RefreshCw, Sparkles, Store, X } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi, useOutbox } from '@/lib/api';
 import { VISITS } from '@/lib/checkin';
@@ -57,10 +57,38 @@ export default function Today() {
           <View style={{ height: space.x2 }} />
           <Primary label="Open brief" icon={ArrowRight} onPress={() => router.push(`/outlet/${next.outlet.id}?stop=${next.id}` as any)} />
           <More label="More about this stop">
-            <Row title="Why today" sub={next.reason} />
-            <Row title="Shop type" sub={TYPE[next.outlet.type]} />
-            <Row title="Last visit" sub={next.outlet.last_visit_at ? `${dayMonth(istDate(next.outlet.last_visit_at))}, ${plural(daysBetween(istDate(next.outlet.last_visit_at), day), 'day')} ago` : 'Never visited'} />
-            <Row title="From the stop before" sub={next.distance_from_previous_m === null ? 'First on the route' : km(next.distance_from_previous_m)} last />
+            <View style={s.stopGrid}>
+              <View style={s.stopTile}>
+                <View style={[s.stopIcon, { backgroundColor: color.brandSoft }]}>
+                  <Icon as={Sparkles} size={16} c={color.brandDark} />
+                </View>
+                <T v="mono" c={color.slate}>WHY TODAY</T>
+                <T v="bodyStrong">{next.reason}</T>
+              </View>
+              <View style={s.stopTile}>
+                <View style={[s.stopIcon, { backgroundColor: color.subtle }]}>
+                  <Icon as={Store} size={16} c={color.ink} />
+                </View>
+                <T v="mono" c={color.slate}>SHOP TYPE</T>
+                <T v="bodyStrong">{TYPE[next.outlet.type]}</T>
+              </View>
+              <View style={s.stopTile}>
+                <View style={[s.stopIcon, { backgroundColor: color.amberSoft }]}>
+                  <Icon as={Calendar} size={16} c={color.amber} />
+                </View>
+                <T v="mono" c={color.slate}>LAST VISIT</T>
+                <T v="bodyStrong">{next.outlet.last_visit_at ? `${plural(daysBetween(istDate(next.outlet.last_visit_at), day), 'day')} ago` : 'Never'}</T>
+                {next.outlet.last_visit_at && <T v="small" c={color.slate}>{dayMonth(istDate(next.outlet.last_visit_at))}</T>}
+              </View>
+              <View style={s.stopTile}>
+                <View style={[s.stopIcon, { backgroundColor: color.greenSoft }]}>
+                  <Icon as={Navigation} size={16} c={color.green} />
+                </View>
+                <T v="mono" c={color.slate}>DISTANCE</T>
+                <T v="bodyStrong">{next.distance_from_previous_m === null ? 'First stop' : km(next.distance_from_previous_m)}</T>
+                {next.distance_from_previous_m !== null && <T v="small" c={color.slate}>from previous stop</T>}
+              </View>
+            </View>
           </More>
         </Section>)}
       {plan && !pending.length && !unfinished.length && (
@@ -90,3 +118,30 @@ export default function Today() {
     </TabScreen>
   );
 }
+
+const s = StyleSheet.create({
+  stopGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
+  },
+  stopTile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.rule,
+    padding: 14,
+    gap: 4,
+  },
+  stopIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+});
