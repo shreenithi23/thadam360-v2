@@ -1,0 +1,34 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowRight, CloudOff, Flag, QrCode, RefreshCw } from 'lucide-react-native';
+import { useApi } from '@/lib/api';
+import { clock, EXCEPTION, plural } from '@/lib/format';
+import { Loading, More, Notice, Primary, Screen, T } from '@/ui/kit';
+import { Checks, Dial, Verdict } from '@/ui/evidence';
+import { color, space } from '@/ui/theme';
+import { View } from 'react-native';
+
+export default function CheckedIn() {
+  const { id } = useLocalSearchParams<{ id: string }>(), router = useRouter(), { data: v, error, reload } = useApi(`/visits/${id}`);
+  const e = v?.evidence;
+  return (
+    <Screen eyebrow={v?.checkin_at ? `Checked in ${clock(v.checkin_at)}` : 'Checking in'} title={v?.outlet.name ?? ''} onBack={() => router.dismissTo('/today')}
+      actions={v && <Primary label="Start the visit" icon={ArrowRight} onPress={() => router.replace(`/visit/${id}/work` as any)} />}>
+      {!v && (error ? <Notice icon={RefreshCw} tone="danger" title="The check-in did not load" text={error} action={{ label: 'Try again', onPress: reload }} /> : <Loading />)}
+      {v?.waiting && <Notice icon={CloudOff} tone="warning" title="Check-in saved on this phone" text="There is no signal. It sends by itself later, and the server then checks the sticker and location. Carry on with your visit." />}
+      {e && (<View style={{ gap: space.x1 }}>
+        {e.qr_result === 'match' && (
+          <View style={{ paddingVertical: space.x1 }}>
+            <T v="titleL" accessibilityRole="header" c={color.brandDark}>வந்தாச்சு!</T>
+          </View>
+        )}
+        <Verdict e={e} />
+        {e.shares_location_with > 0 && e.qr_result !== 'match' && <Notice icon={QrCode} title={`${plural(e.shares_location_with, 'other outlet')} in this building`} text="Only the sticker can prove which one you visited. Tell your manager if it is missing." />}
+        {v.exceptions.length > 0 && <Notice icon={Flag} tone="warning" title="Marked for review" text={v.exceptions.map((x: string) => EXCEPTION[x]).join('. ') + '.'} />}
+        <More label="Sticker and location details" open={e.label !== 'corroborated'}>
+          <Dial metres={e.gps_distance_m} /><Checks e={e} />
+        </More>
+        <T v="small" c={color.slate}>You can have one visit open at a time. If you leave without submitting, it closes after 4 hours.</T>
+      </View>)}
+    </Screen>
+  );
+}
