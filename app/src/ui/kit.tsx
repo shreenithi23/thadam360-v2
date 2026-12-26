@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, X, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -102,10 +102,29 @@ export function TabScreen({ title, note, header, children, refreshing, onRefresh
   );
 }
 
+/** Smooth fade + gentle upward settle on mount, used by cards and sections across the app. */
+function Reveal({ children, style, delay = 0 }: { children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 380,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [anim, delay]);
+  return (
+    <Animated.View style={[style, { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 /** Elevated rounded card section. */
 export function Section({ title, right, children, first, brand }: { title?: string; right?: ReactNode; children: ReactNode; first?: boolean; brand?: boolean }) {
   return (
-    <View style={[s.card, first && { marginTop: 0 }, brand && s.cardBrand]}>
+    <Reveal style={[s.card, first && { marginTop: 0 }, brand && s.cardBrand]}>
       {(title || right) && (
         <View style={s.sectionHead}>
           <T v="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
@@ -113,7 +132,7 @@ export function Section({ title, right, children, first, brand }: { title?: stri
         </View>
       )}
       {children}
-    </View>
+    </Reveal>
   );
 }
 /** Collapsible frosted detail card. */
@@ -145,7 +164,7 @@ export function Row({ title, sub, eyebrow, eyebrowTone = 'neutral', left, right,
     {onPress && <Icon as={ChevronRight} size={18} c={color.slate} />}
   </>);
   const box = [s.row, last && { borderBottomWidth: 0 }];
-  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [box, pressed && { backgroundColor: color.canvas, borderRadius: radius.sm }]}>{body}</Pressable> : <View style={box}>{body}</View>;
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [box, pressed && { backgroundColor: color.canvas, borderRadius: radius.sm, transform: [{ scale: 0.992 }] }]}>{body}</Pressable> : <View style={box}>{body}</View>;
 }
 export const Tag = ({ label, tone = 'neutral' }: { label: string; tone?: Tone }) => (
   <View style={[s.tag, { backgroundColor: tones[tone].bg }]}><T v="monoStrong" c={tones[tone].fg}>{label}</T></View>

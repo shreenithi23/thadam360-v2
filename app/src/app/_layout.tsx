@@ -7,9 +7,11 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { homeFor, SessionProvider, useSession } from '@/lib/session';
+import { Intro } from '@/ui/intro';
 import { color } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -17,13 +19,14 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function Screens() {
   const { ready, session } = useSession();
   const [fonts, fontError] = useFonts({ InterTight_300Light, InterTight_400Regular, InterTight_500Medium, GeistMono_400Regular, GeistMono_500Medium });
+  const [intro, setIntro] = useState(true);
   const show = ready && (fonts || !!fontError);
   useEffect(() => { if (show) SplashScreen.hideAsync().catch(() => {}); }, [show]);
   if (!show) return null;
   const home = homeFor(session) as any;
-  return (<>
-    <StatusBar style="auto" />
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.canvas } }}>
+  return (<View style={{ flex: 1, backgroundColor: color.night }}>
+    <StatusBar style={intro ? 'light' : 'auto'} />
+    <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: color.canvas } }}>
       <Stack.Screen name="index" />
       <Stack.Protected guard={!session} redirectTo={home}><Stack.Screen name="sign-in" /></Stack.Protected>
       <Stack.Protected guard={session?.role === 'bdm'} redirectTo={home}>
@@ -35,6 +38,7 @@ function Screens() {
       <Stack.Protected guard={session?.role === 'manager'} redirectTo={home}><Stack.Screen name="(manager)" /><Stack.Screen name="sticker" /><Stack.Screen name="settings" /></Stack.Protected>
       <Stack.Protected guard={!!session} redirectTo={home}><Stack.Screen name="outlet/[id]" /><Stack.Screen name="promise/[id]" /><Stack.Screen name="visit/[id]/index" /></Stack.Protected>
     </Stack>
-  </>);
+    {intro && <Intro onDone={() => setIntro(false)} />}
+  </View>);
 }
 export default function Root() { return <SafeAreaProvider><SessionProvider><Screens /></SessionProvider></SafeAreaProvider>; }

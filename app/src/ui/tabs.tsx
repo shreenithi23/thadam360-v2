@@ -8,7 +8,7 @@ import { cardShadow, color, MARGIN, radius, space } from './theme';
 export function TabNav({ tabs }: { tabs: { name: string; label: string; icon: LucideIcon }[] }) {
   const inset = useSafeAreaInsets(), router = useRouter();
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.canvas } }}
+    <Tabs screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: color.canvas } }}
       tabBar={({ state }) => (
         <View style={[s.outer, { paddingBottom: Math.max(inset.bottom, space.x1) }]}>
           <View accessibilityRole="tablist" style={s.bar}>
@@ -17,7 +17,7 @@ export function TabNav({ tabs }: { tabs: { name: string; label: string; icon: Lu
               const fg = on ? color.brandInk : color.nightMuted;
               return (
                 <Pressable key={t.name} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} onPress={() => router.navigate(`/${t.name}` as any)}
-                  style={({ pressed }) => [s.item, on && s.active, pressed && { opacity: 0.85 }]}>
+                  style={({ pressed }) => [s.item, on && s.active, pressed && { transform: [{ scale: 0.95 }], opacity: 0.9 }]}>
                   <Icon as={t.icon} size={19} c={fg} />
                   <T v="tab" c={fg} numberOfLines={1}>{t.label}</T>
                 </Pressable>
