@@ -23,6 +23,9 @@ const timer = setInterval(runJobs, 15 * 60_000);
 
 const port = Number(process.env.PORT ?? 4000);
 await app.listen({ port, host: '0.0.0.0' });
+const mem = process.memoryUsage();
+const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+app.log.info({ rss: mb(mem.rss), heapUsed: mb(mem.heapUsed), external: mb(mem.external), mode: url ? 'pg' : 'pglite' }, 'memory after startup');
 const lan = Object.values(networkInterfaces()).flat().filter((n) => n?.family === 'IPv4' && !n.internal).map((n) => `http://${n!.address}:${port}`);
 console.log(`\nFieldIQ API is running (${url ? 'PostgreSQL server' : 'built-in PostgreSQL'}).\nIn the phone app, use one of: ${lan.join('  ') || `http://localhost:${port}`}`);
 if (mode?.value.on) console.log(`Sample stickers to scan: http://localhost:${port}/demo/stickers\n`);
