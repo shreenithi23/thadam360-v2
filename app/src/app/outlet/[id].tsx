@@ -6,7 +6,7 @@ import { message, recall, send, useApi } from '@/lib/api';
 import { CATEGORY, dayMonth, dueText, FACTOR, istDate, KIND, monthName, plural, trendTag, TYPE } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { Bar, Empty, Field, Loading, More, Notice, Primary, Row, Screen, Section, Sheet, T, Tag, TextButton } from '@/ui/kit';
-import { color, space } from '@/ui/theme';
+import { cardShadow, color, radius, space } from '@/ui/theme';
 
 export default function Brief() {
   const { id, stop } = useLocalSearchParams<{ id: string; stop?: string }>(), router = useRouter(), { session } = useSession(), bdm = session?.role === 'bdm';
@@ -32,10 +32,13 @@ export default function Brief() {
         <Primary label="Scan QR to check in" icon={ScanLine} onPress={() => router.push(`/scan?outlet=${id}${stop ? `&stop=${stop}` : ''}` as any)} />
         {stop ? <TextButton label="Shop closed or owner away" onPress={away} /> : <TextButton label="Add to today’s plan" icon={CalendarPlus} onPress={() => setAdding(true)} />}
       </>) : undefined}>
-      <T v="titleL">{o.name}</T>
-      <T c={color.slate}>{b.objective}.</T>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: space.x2 }}>
-        <View><T v="titleL">{b.billing.latest_display}</T><T v="mono" c={color.slate}>{monthName(b.billing.latest_month)} billing</T></View><Tag {...trend} />
+      <View style={{ backgroundColor: color.surface, borderRadius: radius.lg, padding: space.x2, borderWidth: 1, borderColor: 'rgba(15,24,19,0.05)', ...cardShadow }}>
+        <T v="titleM" accessibilityRole="header">{o.name}</T>
+        <T v="small" c={color.slate} style={{ marginTop: 4 }}>{b.objective}.</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: space.x2, paddingTop: space.x1, borderTopWidth: 1, borderTopColor: color.rule }}>
+          <View><T v="titleM">{b.billing.latest_display}</T><T v="mono" c={color.slate}>{monthName(b.billing.latest_month)} billing</T></View>
+          <Tag {...trend} />
+        </View>
       </View>
       {o.status !== 'active' && <Notice icon={Store} tone="warning" title={o.status === 'closed' ? 'This shop is closed' : `Unavailable until ${dayMonth(o.unavailable_until)}`} />}
       {o.shares_location_with > 0 && <Notice icon={QrCode} title={`Shares a building with ${plural(o.shares_location_with, 'outlet')}`} text="GPS cannot tell them apart here, so scan this counter’s sticker." />}
@@ -47,7 +50,7 @@ export default function Brief() {
         <Section title="Open promises">
           {b.open_commitments.map((c: any, i: number) => { const d = dueText(c); return <Row key={c.id} eyebrow={d.text} eyebrowTone={d.tone} title={c.description} last={i === b.open_commitments.length - 1} onPress={() => router.push(`/promise/${c.id}` as any)} />; })}
         </Section>)}
-      <View style={{ borderTopWidth: 1, borderTopColor: color.ink, marginTop: space.x3 }}>
+      <View style={{ gap: 6 }}>
         <More label={`Why it scores ${b.score.total}`}>
           {b.score.breakdown.map((f: any) => (
             <View key={f.factor} style={{ paddingVertical: space.x1 }}>

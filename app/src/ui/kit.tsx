@@ -80,7 +80,7 @@ export function Screen({ eyebrow, title, onBack, right, children, actions, refre
         {right}
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body} refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={color.brandDark} /> : undefined}>{children}</ScrollView>
-      {actions && <View style={[s.actions, { paddingBottom: Math.max(space.x1, inset.bottom) }]}>{actions}</View>}
+      {actions && <View style={[s.actionsOuter, { paddingBottom: Math.max(space.x1, inset.bottom) }]}><View style={s.actions}>{actions}</View></View>}
     </KeyboardAvoidingView>
   );
 }
@@ -262,9 +262,10 @@ const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: MARGIN, gap: 12, backgroundColor: color.canvas },
   tabTitle: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: MARGIN, paddingBottom: space.x1 },
   notePill: { backgroundColor: color.brandSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
-  body: { padding: MARGIN, paddingBottom: space.x4, gap: 12 },
-  tabBody: { paddingHorizontal: MARGIN, paddingTop: space.x2, gap: 12 },
-  actions: { paddingHorizontal: MARGIN, paddingTop: space.x1, gap: space.x1, borderTopWidth: 1, borderTopColor: color.rule, backgroundColor: color.surface },
+  body: { padding: MARGIN, paddingBottom: space.x4, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  tabBody: { paddingHorizontal: MARGIN, paddingTop: space.x2, gap: 12, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  actionsOuter: { borderTopWidth: 1, borderTopColor: color.rule, backgroundColor: color.surface },
+  actions: { paddingHorizontal: MARGIN, paddingTop: space.x1, gap: space.x1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   card: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
