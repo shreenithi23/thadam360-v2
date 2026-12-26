@@ -22,7 +22,7 @@ export default function Sticker() {
   async function issue() { setBusy(true); setError(null); try { setMade({ ...(await send('POST', `/admin/outlets/${pick.id}/qr`)), outlet: pick }); setPick(null); } catch (e) { setError(message(e)); } setBusy(false); }
   if (made) return (
     <Screen eyebrow={`Code ${made.outlet.code}`} title={made.outlet.name}>
-      <View style={{ alignItems: 'center', gap: space.x2, paddingVertical: space.x2 }}><Code text={made.qr_payload} /><T v="heading">{made.outlet.name}</T><T v="mono">Thadam360 {made.outlet.code}</T></View>
+      <View style={{ alignItems: 'center', gap: space.x2, paddingVertical: space.x2 }}><Code text={made.qr_payload} /><T v="heading">{made.outlet.name}</T><T v="mono">தடம்360 {made.outlet.code}</T></View>
       <Notice icon={QrCode} title="Take a screenshot and print it now" text="This code is shown once. The old sticker has stopped working." />
       <TextButton label="Reissue another" onPress={() => setMade(null)} />
     </Screen>);

@@ -2,7 +2,7 @@ import { ArrowRight, Info } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Polygon } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { message } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Field, More, Notice, Primary, Secondary, T, TextButton } from '@/ui/kit';
@@ -27,10 +27,17 @@ export default function SignIn() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         <Night style={{ minHeight: 280, justifyContent: 'flex-end', padding: MARGIN, paddingTop: inset.top + space.x3, paddingBottom: space.x4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x1, marginBottom: space.x2 }}>
-            <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center' }}>
-              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M7 5.5h10v2.6H9.6V11H14v2.6H9.6v4.9H7zM15.4 15.9H18v2.6h-2.6z" fill={color.brandInk} /></Svg>
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: color.nightRaised, borderWidth: 1, borderColor: 'rgba(163,230,53,0.45)', alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={24} height={24} viewBox="0 0 1024 1024">
+                <Circle cx={512} cy={512} r={320} fill="none" stroke={color.brand} strokeWidth={64} />
+                <Path d="M 332 692 Q 390 420 512 512 T 692 332" fill="none" stroke={color.brandMuted} strokeWidth={52} strokeLinecap="round" />
+                <Circle cx={332} cy={692} r={62} fill={color.brand} />
+                <Circle cx={692} cy={332} r={62} fill={color.brand} />
+                <Circle cx={512} cy={512} r={76} fill={color.night} stroke={color.brand} strokeWidth={52} />
+                <Circle cx={512} cy={512} r={24} fill={color.brand} />
+              </Svg>
             </View>
-            <T v="heading" c={color.white}>Thadam360</T>
+            <T v="heading" c={color.white}>தடம்360</T>
           </View>
           <T v="titleL" c={color.white} accessibilityRole="header">{manager ? 'See which visits you can trust.' : 'Plan the beat. Prove the visit.'}</T>
           <T v="small" c={color.nightMuted} style={{ marginTop: space.x1 }}>{manager ? 'Pipeline integrity, team progress & follow-ups.' : 'Smart routing, verified check-ins & voice notes.'}</T>
@@ -49,7 +56,7 @@ export default function SignIn() {
           </View>
           <View style={{ marginTop: space.x2 }}>
             <More label="Server address" open={!base}>
-              <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.20:4000" hint="Your Thadam360 server prints this when it starts." />
+              <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.20:4000" hint="Your தடம்360 server prints this when it starts." />
               <Secondary label="Save address" disabled={url === base} onPress={() => setBase(url)} />
             </More>
           </View>
