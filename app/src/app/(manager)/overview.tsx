@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
 import { useApi } from '@/lib/api';
 import { CATEGORY, dayMonth, dueText, istDate, longDay, plural, today } from '@/lib/format';
 import { Bar, Empty, Icon, Loading, More, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
@@ -15,9 +15,9 @@ const REVIEW: Record<string, string> = {
   incomplete_record: 'Incomplete record',
 };
 
-/** Compact radial donut ring used for the Visit Trust Score. */
+/** Radial donut gauge for Visit Trust Score inside the dark hero. */
 function TrustRing({ pct }: { pct: number }) {
-  const size = 76, stroke = 8, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
+  const size = 80, stroke = 8, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, pct));
   const offset = circ - (clamped / 100) * circ;
   return (
@@ -34,13 +34,100 @@ function TrustRing({ pct }: { pct: number }) {
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <T v="heading" c={color.white}>{clamped}%</T>
+          <T v="mono" c={color.nightMuted} style={{ fontSize: 9 }}>TRUST</T>
         </View>
       </View>
     </View>
   );
 }
 
-/** Mini metric tile for the 2x2 manager pulse grid. */
+/** Multi-segment SVG Donut Chart for Visit Proof Quality. */
+function ProofDonut({ proven, single, weak }: { proven: number; single: number; weak: number }) {
+  const total = proven + single + weak;
+  const size = 132, stroke = 16, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
+  const segs = [
+    { val: proven, c: color.brand, label: 'Proven' },
+    { val: single, c: '#F59E0B', label: 'Partial' },
+    { val: weak, c: '#EF4444', label: 'Unverified' },
+  ];
+  let acc = 0;
+  return (
+    <View style={s.donutRow}>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size}>
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={color.rule} strokeWidth={stroke} fill="none" />
+          {total > 0 && segs.map((seg) => {
+            if (!seg.val) return null;
+            const len = (seg.val / total) * circ;
+            const offset = -acc;
+            acc += len;
+            return (
+              <Circle
+                key={seg.label}
+                cx={size / 2} cy={size / 2} r={r}
+                stroke={seg.c} strokeWidth={stroke} fill="none"
+                strokeDasharray={`${len} ${circ - len}`}
+                strokeDashoffset={offset}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+            );
+          })}
+        </Svg>
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <T v="titleM">{total}</T>
+            <T v="mono" c={color.slate}>VISITS</T>
+          </View>
+        </View>
+      </View>
+      <View style={{ flex: 1, gap: 10 }}>
+        {segs.map((seg) => {
+          const pct = total ? Math.round((seg.val / total) * 100) : 0;
+          return (
+            <View key={seg.label} style={s.legendRow}>
+              <View style={[s.dot, { backgroundColor: seg.c }]} />
+              <T v="smallStrong" style={{ flex: 1 }}>{seg.label}</T>
+              <T v="monoStrong" c={color.slate}>{seg.val} ({pct}%)</T>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Vertical SVG Column Chart comparing route completion % across territories. */
+function TerritoryBars({ items }: { items: any[] }) {
+  if (!items.length) return <Empty text="No territory data yet." />;
+  const W = 320, H = 156, padTop = 26, padBot = 30, plotH = H - padTop - padBot;
+  const slot = W / items.length;
+  const barW = Math.min(36, slot * 0.56);
+  return (
+    <Svg width="100%" height={164} viewBox={`0 0 ${W} ${H}`}>
+      {[0, 0.5, 1].map((g) => (
+        <Rect key={g} x={8} y={padTop + plotH * (1 - g)} width={W - 16} height={1} fill={color.rule} />
+      ))}
+      {items.map((r, i) => {
+        const pct = r.planned ? Math.round((r.submitted / r.planned) * 100) : 0;
+        const h = Math.max(6, (pct / 100) * plotH);
+        const cx = slot * i + slot / 2;
+        const x = cx - barW / 2;
+        const y = padTop + plotH - h;
+        const fill = pct >= 70 ? color.brand : pct >= 40 ? '#F59E0B' : '#CBD5E1';
+        const short = (r.bdm?.territory ?? '').slice(0, 7);
+        return (
+          <G key={r.bdm.id}>
+            <SvgText x={cx} y={y - 7} textAnchor="middle" fontSize={10.5} fontWeight="700" fill={color.ink}>{pct}%</SvgText>
+            <Rect x={x} y={y} width={barW} height={h} rx={7} fill={fill} />
+            <SvgText x={cx} y={H - 10} textAnchor="middle" fontSize={10} fontWeight="500" fill={color.slate}>{short}</SvgText>
+          </G>
+        );
+      })}
+    </Svg>
+  );
+}
+
+/** Compact KPI signal tile for the 4-up top strip. */
 function PulseCard({ icon, label, value, hint, tone = 'neutral' }: {
   icon: any; label: string; value: string; hint: string; tone?: 'positive' | 'warning' | 'danger' | 'neutral';
 }) {
@@ -98,7 +185,6 @@ export default function Overview() {
   const totalBarriers = barrierItems.reduce((sum, b) => sum + Number(b.count ?? 0), 0);
   const topBarrier = barrierItems[0];
 
-  // Auto-generated executive insights from real data
   const insights: string[] = [];
   if (topBarrier && totalBarriers > 0) {
     const share = Math.round((topBarrier.count / totalBarriers) * 100);
@@ -110,22 +196,12 @@ export default function Overview() {
       .sort((a, b) => a.submitted / a.planned - b.submitted / b.planned)[0];
     if (lagging) {
       const pct = Math.round((lagging.submitted / lagging.planned) * 100);
-      insights.push(`${lagging.bdm.territory} is at ${pct}% route completion (${lagging.submitted} of ${lagging.planned} done).`);
+      insights.push(`${lagging.bdm.territory} is at ${pct}% route completion (${lagging.submitted}/${lagging.planned}).`);
     }
   }
   if (escalated.length > 0 || out.length > 0) {
-    insights.push(`${plural(escalated.length, 'escalated promise')} and ${plural(out.length, 'neglected high-score outlet')} need attention.`);
+    insights.push(`${plural(escalated.length, 'escalated promise')} and ${plural(out.length, 'neglected outlet')} need attention.`);
   }
-
-  const outlet = (o: any) => (
-    <Row
-      key={o.id}
-      title={o.name}
-      sub={`${o.territory}, ${o.last_visit_at ? `last visit ${dayMonth(istDate(o.last_visit_at))}` : 'never visited'}`}
-      right={o.score}
-      onPress={to(`/outlet/${o.id}`)}
-    />
-  );
 
   return (
     <TabScreen
@@ -133,17 +209,17 @@ export default function Overview() {
       onRefresh={refresh}
       header={
         <Night style={{ paddingTop: inset.top + space.x2, paddingHorizontal: MARGIN, paddingBottom: space.x3 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={s.heroTop}>
             <T v="small" c={color.nightMuted}>{longDay(team.data?.date ?? today())} · All territories</T>
             <View style={s.livePill}>
-              <T v="monoStrong" c={color.brandInverse}>INSIGHTS</T>
+              <T v="monoStrong" c={color.brandInverse}>LIVE CRM</T>
             </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x2, marginTop: space.x2 }}>
+          <View style={s.heroBody}>
             <View style={{ flex: 1 }}>
-              <T v="titleL" c={color.white} accessibilityRole="header">Field pulse</T>
+              <T v="titleL" c={color.white} accessibilityRole="header">Team overview</T>
               <T v="small" c={color.nightMuted} style={{ marginTop: 4 }}>
-                {visits.length ? `${proven} of ${visits.length} visits fully corroborated today.` : 'Waiting for today’s submitted visits.'}
+                {visits.length ? `${proven} of ${visits.length} visits corroborated today.` : 'Waiting for today’s submitted visits.'}
               </T>
             </View>
             <TrustRing pct={trustPct} />
@@ -161,128 +237,86 @@ export default function Overview() {
       {error && <Notice icon={RefreshCw} tone="danger" title="Some figures did not load" text={error} action={{ label: 'Try again', onPress: refresh }} />}
       {all.every((x) => !x.data && !x.error) && <Loading />}
 
-      {/* Key Takeaways */}
-      {insights.length > 0 && (
-        <View style={s.insightCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <View style={{ width: 28, height: 28, borderRadius: radius.pill, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon as={Sparkles} size={15} c={color.brandInk} />
-            </View>
-            <T v="heading" c={color.brandInk}>Key takeaways</T>
-          </View>
-          {insights.map((line) => (
-            <View key={line} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.brandDark, marginTop: 7 }} />
-              <T v="smallStrong" c={color.ink} style={{ flex: 1 }}>{line}</T>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* 2x2 Signal Grid */}
-      <View style={s.grid}>
-        <PulseCard
-          icon={CheckCircle2}
-          label="Completion"
-          value={team.data ? `${totalSubmitted}/${totalPlanned}` : '–'}
-          hint={team.data ? `${execPct}% submitted` : 'loading'}
-          tone={execPct >= 70 ? 'positive' : execPct >= 40 ? 'warning' : 'neutral'}
-        />
-        <PulseCard
-          icon={Clock}
-          label="Promise risk"
-          value={promises.data ? String(late.length) : '–'}
-          hint={`${rescheduled.length} moved 2+ times`}
-          tone={late.length > 0 ? 'danger' : 'positive'}
-        />
-        <PulseCard
-          icon={TrendingDown}
-          label="Undated items"
-          value={promises.data ? String(undated.length) : '–'}
-          hint="need a due date"
-          tone={undated.length > 0 ? 'warning' : 'positive'}
-        />
-        <PulseCard
-          icon={AlertTriangle}
-          label="For review"
-          value={review.data ? String(anomalies.length) : '–'}
-          hint="pattern flags"
-          tone={anomalies.length > 0 ? 'warning' : 'neutral'}
-        />
+      {/* 4-up KPI Signal Strip */}
+      <View style={s.kpiGrid}>
+        <PulseCard icon={CheckCircle2} label="Completion" value={team.data ? `${totalSubmitted}/${totalPlanned}` : '–'} hint={`${execPct}% submitted`} tone={execPct >= 70 ? 'positive' : execPct >= 40 ? 'warning' : 'neutral'} />
+        <PulseCard icon={Clock} label="Promise risk" value={promises.data ? String(late.length) : '–'} hint={`${rescheduled.length} moved 2+ times`} tone={late.length > 0 ? 'danger' : 'positive'} />
+        <PulseCard icon={TrendingDown} label="Undated" value={promises.data ? String(undated.length) : '–'} hint="need a due date" tone={undated.length > 0 ? 'warning' : 'positive'} />
+        <PulseCard icon={AlertTriangle} label="For review" value={review.data ? String(anomalies.length) : '–'} hint="pattern flags" tone={anomalies.length > 0 ? 'warning' : 'neutral'} />
       </View>
 
-      {/* Visit Proof Composition */}
-      {proof.data && visits.length > 0 && (
-        <Section title="Visit proof quality" right={`${visits.length} visits`}>
-          <View style={s.stackedBar}>
-            {proven > 0 && <View style={{ flex: proven, backgroundColor: color.brand }} />}
-            {single > 0 && <View style={{ flex: single, backgroundColor: '#F59E0B' }} />}
-            {weak > 0 && <View style={{ flex: weak, backgroundColor: '#EF4444' }} />}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 }}>
-            <View style={s.legendItem}><View style={[s.dot, { backgroundColor: color.brand }]} /><T v="small">Proven ({proven})</T></View>
-            <View style={s.legendItem}><View style={[s.dot, { backgroundColor: '#F59E0B' }]} /><T v="small">Partial ({single})</T></View>
-            <View style={s.legendItem}><View style={[s.dot, { backgroundColor: '#EF4444' }]} /><T v="small">Unverified ({weak})</T></View>
-          </View>
-        </Section>
-      )}
+      {/* Side-by-Side Analytics Bento Row 1 */}
+      <View style={s.bentoRow}>
+        <View style={s.bentoCol}>
+          <Section first title="Visit proof quality" right={`${visits.length} visits`}>
+            <ProofDonut proven={proven} single={single} weak={weak} />
+          </Section>
+        </View>
+        <View style={s.bentoCol}>
+          <Section first title="Territory completion" right={`${teamItems.length} reps`}>
+            <TerritoryBars items={teamItems} />
+          </Section>
+        </View>
+      </View>
 
-      {/* Root Causes Chart */}
-      {barriers.data && (
-        <Section title="Why outlets aren’t ordering" right={totalBarriers ? `${totalBarriers} total` : undefined}>
-          {barrierItems.length === 0 ? (
-            <Empty text="No barriers recorded yet." />
-          ) : (
-            barrierItems.map((b: any) => {
-              const pct = totalBarriers ? Math.round((Number(b.count) / totalBarriers) * 100) : 0;
-              return (
-                <View key={b.category} style={{ marginBottom: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <T v="smallStrong">{CATEGORY[b.category] ?? b.category}</T>
-                    <T v="monoStrong" c={color.brandDark}>{b.count} · {pct}%</T>
+      {/* Side-by-Side Analytics Bento Row 2 */}
+      <View style={s.bentoRow}>
+        <View style={s.bentoCol}>
+          <Section first title="Ordering barriers" right={totalBarriers ? `${totalBarriers} total` : undefined}>
+            {barrierItems.length === 0 ? (
+              <Empty text="No barriers recorded yet." />
+            ) : (
+              barrierItems.map((b: any) => {
+                const pct = totalBarriers ? Math.round((Number(b.count) / totalBarriers) * 100) : 0;
+                return (
+                  <View key={b.category} style={{ marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <T v="smallStrong">{CATEGORY[b.category] ?? b.category}</T>
+                      <T v="monoStrong" c={color.brandDark}>{b.count} · {pct}%</T>
+                    </View>
+                    <Bar part={Number(b.count)} of={Math.max(totalBarriers, 1)} c={b === topBarrier ? color.brand : color.brandMuted} />
+                    <More label={`View ${plural(b.outlets?.length ?? 0, 'outlet')}`}>
+                      {(b.outlets ?? []).map((o: any) => <Row key={o.id} title={o.name} sub={o.latest_text} onPress={to(`/outlet/${o.id}`)} />)}
+                    </More>
                   </View>
-                  <Bar part={Number(b.count)} of={Math.max(totalBarriers, 1)} c={b === topBarrier ? color.brand : color.brandMuted} />
-                  <More label={`View ${plural(b.outlets?.length ?? 0, 'outlet')}`}>
-                    {(b.outlets ?? []).map((o: any) => <Row key={o.id} title={o.name} sub={o.latest_text} onPress={to(`/outlet/${o.id}`)} />)}
-                  </More>
-                </View>
-              );
-            })
-          )}
-        </Section>
-      )}
+                );
+              })
+            )}
+          </Section>
+        </View>
 
-      {/* Territory & Rep Performance */}
-      {team.data && (
-        <Section title="Territory execution" right={`${teamItems.length} reps`}>
-          {teamItems.map((r: any, idx: number) => {
-            const pct = r.planned ? Math.round((r.submitted / r.planned) * 100) : 0;
-            const repVisits = visits.filter((v) => r.visit_ids.includes(v.visit_id));
-            const repProven = repVisits.filter((v) => v.label === 'corroborated').length;
-            const repTrust = repVisits.length ? Math.round((repProven / repVisits.length) * 100) : null;
-            return (
-              <View key={r.bdm.id} style={[s.repCard, idx === teamItems.length - 1 && { marginBottom: 0 }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1 }}>
-                    <T v="bodyStrong">{r.bdm.territory}</T>
-                    <T v="small" c={color.slate}>{r.bdm.name} · {r.bdm.code}</T>
-                  </View>
-                  <Tag label={`${pct}%`} tone={pct >= 70 ? 'positive' : pct >= 40 ? 'warning' : 'neutral'} />
-                </View>
-                <Bar part={r.submitted} of={Math.max(r.planned, 1)} c={pct >= 70 ? color.brand : '#F59E0B'} />
-                <View style={{ flexDirection: 'row', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
-                  <T v="mono" c={color.slate}>{r.submitted}/{r.planned} done</T>
-                  <T v="mono" c={color.slate}>{r.checked_in} active</T>
-                  {repTrust !== null && <T v="monoStrong" c={color.brandDark}>{repTrust}% trusted</T>}
-                  {r.auto_closed > 0 && <T v="monoStrong" c={color.red}>{r.auto_closed} auto-closed</T>}
-                </View>
+        <View style={s.bentoCol}>
+          {insights.length > 0 && (
+            <View style={s.insightCard}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <View style={s.sparkBadge}><Icon as={Sparkles} size={15} c={color.brandInk} /></View>
+                <T v="heading" c={color.brandInk}>Key takeaways</T>
               </View>
-            );
-          })}
-        </Section>
-      )}
+              {insights.map((line) => (
+                <View key={line} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 }}>
+                  <View style={s.bullet} />
+                  <T v="smallStrong" c={color.ink} style={{ flex: 1 }}>{line}</T>
+                </View>
+              ))}
+            </View>
+          )}
 
-      {/* Priority Action Drilldowns */}
+          {neglected.data && (
+            <Section title="Neglected outlets" right="score 60+, 30+ days">
+              {out.slice(0, 4).map((o: any, i: number) => (
+                <Pressable key={o.id} accessibilityRole="button" onPress={to(`/outlet/${o.id}`)} style={[s.compactRow, i === Math.min(out.length, 4) - 1 && { borderBottomWidth: 0 }]}>
+                  <T v="smallStrong" numberOfLines={1} style={{ flex: 1 }}>{o.name}</T>
+                  <T v="mono" c={color.slate}>{o.territory}</T>
+                  <Tag label={String(o.score)} tone="warning" />
+                </Pressable>
+              ))}
+              {!out.length && <Empty text="Every high-score outlet was visited recently." />}
+            </Section>
+          )}
+        </View>
+      </View>
+
+      {/* Action Drilldowns */}
       {escalated.length > 0 && (
         <Section title="Escalated promises" right={<Tag label={String(escalated.length)} tone="danger" />}>
           {escalated.map((c) => {
@@ -298,14 +332,6 @@ export default function Overview() {
               />
             );
           })}
-        </Section>
-      )}
-
-      {neglected.data && (
-        <Section title="Neglected outlets" right="score 60+, 30+ days">
-          {out.slice(0, 3).map(outlet)}
-          {!out.length && <Empty text="None. Every high-score outlet was visited in the last 30 days." />}
-          {out.length > 3 && <More label={`${out.length - 3} more`}>{out.slice(3).map(outlet)}</More>}
         </Section>
       )}
 
@@ -325,6 +351,8 @@ export default function Overview() {
 }
 
 const s = StyleSheet.create({
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroBody: { flexDirection: 'row', alignItems: 'center', gap: space.x2, marginTop: space.x2 },
   livePill: {
     backgroundColor: 'rgba(163,230,53,0.16)',
     borderRadius: radius.pill,
@@ -333,20 +361,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(163,230,53,0.32)',
   },
-  insightCard: {
-    backgroundColor: color.brandSoft,
-    borderRadius: radius.lg,
-    padding: space.x2,
-    borderWidth: 1,
-    borderColor: color.brandMuted,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   pulseCard: {
-    flexBasis: '48%',
+    flexBasis: 160,
     flexGrow: 1,
     backgroundColor: color.surface,
     borderRadius: radius.lg,
@@ -363,22 +380,26 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     ...glassIcon(),
   },
-  stackedBar: {
-    height: 12,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    backgroundColor: color.rule,
-    gap: 2,
-  },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bentoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
+  bentoCol: { flexBasis: 340, flexGrow: 1, gap: 12 },
+  donutRow: { flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 6 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  repCard: {
-    backgroundColor: color.canvas,
-    borderRadius: radius.md,
-    padding: 12,
+  insightCard: {
+    backgroundColor: color.brandSoft,
+    borderRadius: radius.lg,
+    padding: space.x2,
     borderWidth: 1,
-    borderColor: color.rule,
-    marginBottom: 10,
+    borderColor: color.brandMuted,
+  },
+  sparkBadge: { width: 28, height: 28, borderRadius: radius.pill, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center' },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.brandDark, marginTop: 7 },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: color.rule,
   },
 });
