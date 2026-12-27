@@ -48,7 +48,9 @@ export default function Work() {
       await setAudioModeAsync({ allowsRecording: false });
       const uri = recorder.uri;
       if (!uri) throw new Error('No audio was recorded. Try again.');
-      const res = await uploadAudio(`${url}/audio`, uri, 'mixed');
+      const savedLang = await AsyncStorage.getItem('voice_note_language');
+      const lang: 'ta' | 'en' | 'mixed' = savedLang === 'ta' || savedLang === 'en' ? savedLang : 'mixed';
+      const res = await uploadAudio(`${url}/audio`, uri, lang);
       const spoken = (res?.text ?? res?.transcript_raw ?? '').trim();
       if (spoken) {
         const current = (note ?? '').trim();
