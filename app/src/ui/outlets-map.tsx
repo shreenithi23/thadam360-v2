@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import { T } from '@/ui/kit';
@@ -76,9 +77,20 @@ const CSS = `
   cursor: pointer;
   transform-box: fill-box;
   transform-origin: center bottom;
-  animation: t360o-pop 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-.t360-out-pin:hover { filter: brightness(1.06); }
+.t360-out-pin.is-dim {
+  opacity: 0.14;
+  transform: scale(0.68);
+  pointer-events: none;
+}
+.t360-out-pin.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+.t360-out-pin.is-active:hover {
+  transform: scale(1.14) translateY(-2px);
+}
 .t360-out-pill {
   position: absolute;
   display: inline-flex;
@@ -93,18 +105,20 @@ const CSS = `
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(14, 23, 18, 0.12);
 }
-@keyframes t360o-pop {
-  from { transform: translateY(-16px) scale(0.75); opacity: 0; }
-  to { transform: translateY(0) scale(1); opacity: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .t360-out-pin { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .t360-out-pin { transition: none !important; }
 }
 `;
 
-export function OutletsMap({ items, onOpenOutlet }: { items: any[]; onOpenOutlet: (o: any) => void }) {
+export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
+  allItems: any[];
+  activeIds: Set<string>;
+  onOpenOutlet: (o: any) => void;
+}) {
   const W = 356, H = 300;
-  const pins = projectOutlets(items, W, H);
+  // Coordinates stay fixed across filter switches so pins smoothly fade instead of jumping!
+  const pins = useMemo(() => projectOutlets(allItems, W, H), [allItems]);
+  const activeCount = activeIds.size;
 
   if (Platform.OS === 'web') {
     return (
@@ -120,22 +134,28 @@ export function OutletsMap({ items, onOpenOutlet }: { items: any[]; onOpenOutlet
           <rect x="268" y="198" width="64" height="52" rx="4" fill="#D9E2DB" />
           <rect x="26" y="224" width="66" height="46" rx="4" fill="#D9E2DB" />
 
-          {pins.map((p, i) => (
-            <g
-              key={p.o.id}
-              className="t360-out-pin"
-              style={{ animationDelay: `${Math.min(i * 0.035, 0.5)}s` }}
-              onClick={() => onOpenOutlet(p.o)}
-            >
-              <title>{`${p.o.name} · ${p.label}`}</title>
-              <ellipse cx={p.x} cy={p.y + 1} rx="6.5" ry="2.6" fill="rgba(14,23,18,0.2)" />
-              <path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth="1.6" strokeLinejoin="round" />
-              <circle cx={p.x} cy={p.y - 18.5} r="3.6" fill={p.dot} />
-            </g>
-          ))}
+          {/* Render inactive pins behind active ones */}
+          {pins
+            .slice()
+            .sort((a, b) => Number(activeIds.has(a.o.id)) - Number(activeIds.has(b.o.id)))
+            .map((p) => {
+              const on = activeIds.has(p.o.id);
+              return (
+                <g
+                  key={p.o.id}
+                  className={`t360-out-pin ${on ? 'is-active' : 'is-dim'}`}
+                  onClick={() => on && onOpenOutlet(p.o)}
+                >
+                  <title>{`${p.o.name} · ${p.label}`}</title>
+                  <ellipse cx={p.x} cy={p.y + 1} rx="6.5" ry="2.6" fill="rgba(14,23,18,0.2)" />
+                  <path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth="1.6" strokeLinejoin="round" />
+                  <circle cx={p.x} cy={p.y - 18.5} r="3.6" fill={p.dot} />
+                </g>
+              );
+            })}
         </svg>
         <div className="t360-out-pill" style={{ top: 12, left: 12, background: '#0E1712', color: '#A3E635' }}>
-          {items.length} {items.length === 1 ? 'OUTLET' : 'OUTLETS'}
+          {activeCount} {activeCount === 1 ? 'OUTLET' : 'OUTLETS'}
         </div>
         <div className="t360-out-pill" style={{ bottom: 12, left: 12, background: 'rgba(255,255,255,0.92)', color: '#0F1813', gap: 10 }}>
           <span><span style={{ color: '#DC2626' }}>●</span> Stopped</span>
@@ -156,13 +176,16 @@ export function OutletsMap({ items, onOpenOutlet }: { items: any[]; onOpenOutlet
         <Rect x={180} y={34} width={52} height={56} rx={4} fill="#D9E2DB" />
         <Rect x={268} y={198} width={64} height={52} rx={4} fill="#D9E2DB" />
         <Rect x={26} y={224} width={66} height={46} rx={4} fill="#D9E2DB" />
-        {pins.map((p) => (
-          <G key={p.o.id}>
-            <Path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth={1.6} strokeLinejoin="round" />
-          </G>
-        ))}
+        {pins.map((p) => {
+          const on = activeIds.has(p.o.id);
+          return (
+            <G key={p.o.id} opacity={on ? 1 : 0.14}>
+              <Path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth={1.6} strokeLinejoin="round" />
+            </G>
+          );
+        })}
       </Svg>
-      {pins.map((p) => (
+      {pins.filter((p) => activeIds.has(p.o.id)).map((p) => (
         <Pressable
           key={`tap-${p.o.id}`}
           accessibilityRole="button"
@@ -172,7 +195,7 @@ export function OutletsMap({ items, onOpenOutlet }: { items: any[]; onOpenOutlet
         />
       ))}
       <View style={[ns.pill, { top: 12, left: 12, backgroundColor: color.night }]}>
-        <T v="monoStrong" c={color.brandInverse}>{items.length} {items.length === 1 ? 'OUTLET' : 'OUTLETS'}</T>
+        <T v="monoStrong" c={color.brandInverse}>{activeCount} {activeCount === 1 ? 'OUTLET' : 'OUTLETS'}</T>
       </View>
     </View>
   );
