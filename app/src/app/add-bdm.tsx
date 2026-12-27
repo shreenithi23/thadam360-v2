@@ -9,12 +9,16 @@ import { color, space } from '@/ui/theme';
 export default function AddBdm() {
   const router = useRouter();
   const list = useApi('/admin/bdms');
+  const outletList = useApi('/outlets?limit=100');
   const bdms: any[] = list.data?.items ?? [];
+  const outlets: any[] = outletList.data?.items ?? [];
 
   const territories = useMemo(() => {
-    const uniq = Array.from(new Set(bdms.map((b) => String(b.territory)).filter(Boolean)));
-    return uniq.sort().map((t) => ({ value: t, label: t }));
-  }, [bdms]);
+    const set = new Set<string>();
+    bdms.forEach((b) => b?.territory && set.add(String(b.territory)));
+    outlets.forEach((o) => o?.territory && set.add(String(o.territory)));
+    return Array.from(set).sort().map((t) => ({ value: t, label: t }));
+  }, [bdms, outlets]);
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
