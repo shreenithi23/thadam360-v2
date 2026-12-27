@@ -7,8 +7,8 @@ type Pt = { x: number; y: number; r: number; stop: any; idx: number; visited: bo
 
 function projectStops(stops: any[], w = 356, h = 340): Pt[] {
   if (!stops.length) return [];
-  const padX = 42, padY = 50;
-  const innerW = w - padX * 2, innerH = h - padY * 2;
+  const padX = 42, padTop = 58, padBot = 68;
+  const innerW = w - padX * 2, innerH = h - padTop - padBot;
   const scores = stops.map((s) => Number(s.score ?? 50));
   const minS = Math.min(...scores), maxS = Math.max(...scores);
   const rad = (s: number) => (maxS === minS ? 14 : Math.round(12 + ((s - minS) / (maxS - minS)) * 6));
@@ -25,11 +25,11 @@ function projectStops(stops: any[], w = 356, h = 340): Pt[] {
     let x: number, y: number;
     if (usable) {
       x = padX + (spanLng > 0.0005 ? (stop.outlet.lng - Math.min(...lngs)) / spanLng : 0.5) * innerW;
-      y = padY + (spanLat > 0.0005 ? (Math.max(...lats) - stop.outlet.lat) / spanLat : 0.5) * innerH;
+      y = padTop + (spanLat > 0.0005 ? (Math.max(...lats) - stop.outlet.lat) / spanLat : 0.5) * innerH;
     } else {
       const t = stops.length === 1 ? 0.5 : idx / (stops.length - 1);
       x = padX + t * innerW;
-      y = h / 2 + Math.sin(idx * 1.45 + 0.5) * (innerH * 0.34);
+      y = padTop + innerH / 2 + Math.sin(idx * 1.45 + 0.5) * (innerH * 0.34);
     }
     return {
       x, y, r: rad(Number(stop.score ?? 50)), stop, idx,
@@ -49,14 +49,19 @@ function projectStops(stops: any[], w = 356, h = 340): Pt[] {
         if (d < minD) {
           const push = (minD - d) / 2, ux = dx / d, uy = dy / d;
           a.x = Math.min(w - padX, Math.max(padX, a.x - ux * push));
-          a.y = Math.min(h - padY, Math.max(padY, a.y - uy * push));
+          a.y = Math.min(h - padBot, Math.max(padTop, a.y - uy * push));
           b.x = Math.min(w - padX, Math.max(padX, b.x + ux * push));
-          b.y = Math.min(h - padY, Math.max(padY, b.y + uy * push));
+          b.y = Math.min(h - padBot, Math.max(padTop, b.y + uy * push));
         }
       }
     }
   }
   return pts;
+}
+
+function pinPath(x: number, y: number, scale = 1) {
+  const s = scale;
+  return `M ${x} ${y} C ${x} ${y} ${x - 13 * s} ${y - 12 * s} ${x - 13 * s} ${y - 21 * s} A ${13 * s} ${13 * s} 0 1 1 ${x + 13 * s} ${y - 21 * s} C ${x + 13 * s} ${y - 12 * s} ${x} ${y} ${x} ${y} Z`;
 }
 
 function routePath(pts: Pt[]) {
@@ -210,13 +215,14 @@ export function DailyRouteMap({ stops, territory, onOpenStop }: {
           {donePath && <path className="t360d-route-done" d={donePath} />}
 
           {/* Subtle halo on next stop */}
-          {nextPt && <circle className="t360d-halo" cx={nextPt.x} cy={nextPt.y} r={nextPt.r + 7} fill="rgba(251, 191, 36, 0.35)" />}
+          {nextPt && <circle className="t360d-halo" cx={nextPt.x} cy={nextPt.y} r="14" fill="rgba(251, 191, 36, 0.42)" />}
 
-          {/* Stop pins */}
+          {/* Teardrop map pin points anchored at (p.x, p.y) */}
           {pts.map((p, i) => {
             const fill = p.visited ? '#0E1712' : p.late ? '#DC2626' : p.next ? '#A3E635' : '#FFFFFF';
             const stroke = p.visited ? '#A3E635' : p.late ? '#FFFFFF' : p.next ? '#0E1712' : '#4D7C0F';
             const textFill = p.visited ? '#A3E635' : p.late ? '#FFFFFF' : p.next ? '#0D1510' : '#0F1813';
+            const sc = p.next ? 1.16 : 0.96;
             return (
               <g
                 key={p.stop.id}
@@ -225,8 +231,9 @@ export function DailyRouteMap({ stops, territory, onOpenStop }: {
                 onClick={() => onOpenStop(p.stop)}
               >
                 <title>{`${p.idx + 1}. ${p.stop.outlet.name} (Score ${p.stop.score})`}</title>
-                <circle cx={p.x} cy={p.y} r={p.r} fill={fill} stroke={stroke} strokeWidth={p.next ? 2.5 : 2} />
-                <text x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize="11.5" fontWeight="700" fill={textFill}>
+                <ellipse cx={p.x} cy={p.y + 1} rx={7 * sc} ry={3 * sc} fill="rgba(14,23,18,0.22)" />
+                <path d={pinPath(p.x, p.y, sc)} fill={fill} stroke={stroke} strokeWidth={p.next ? 2.2 : 1.75} strokeLinejoin="round" />
+                <text x={p.x} y={p.y - 17 * sc} textAnchor="middle" fontSize={11 * sc} fontWeight="700" fill={textFill}>
                   {p.idx + 1}
                 </text>
               </g>
@@ -265,10 +272,11 @@ export function DailyRouteMap({ stops, territory, onOpenStop }: {
           const fill = p.visited ? '#0E1712' : p.late ? '#DC2626' : p.next ? '#A3E635' : '#FFFFFF';
           const stroke = p.visited ? '#A3E635' : p.late ? '#FFFFFF' : p.next ? '#0E1712' : '#4D7C0F';
           const textFill = p.visited ? '#A3E635' : p.late ? '#FFFFFF' : p.next ? '#0D1510' : '#0F1813';
+          const sc = p.next ? 1.16 : 0.96;
           return (
             <G key={p.stop.id}>
-              <Circle cx={p.x} cy={p.y} r={p.r} fill={fill} stroke={stroke} strokeWidth={p.next ? 2.5 : 2} />
-              <SvgText x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize={11.5} fontWeight="700" fill={textFill}>{p.idx + 1}</SvgText>
+              <Path d={pinPath(p.x, p.y, sc)} fill={fill} stroke={stroke} strokeWidth={p.next ? 2.2 : 1.75} strokeLinejoin="round" />
+              <SvgText x={p.x} y={p.y - 17 * sc} textAnchor="middle" fontSize={11 * sc} fontWeight="700" fill={textFill}>{p.idx + 1}</SvgText>
             </G>
           );
         })}
@@ -279,7 +287,7 @@ export function DailyRouteMap({ stops, territory, onOpenStop }: {
           accessibilityRole="button"
           accessibilityLabel={`Stop ${p.idx + 1}: ${p.stop.outlet.name}`}
           onPress={() => onOpenStop(p.stop)}
-          style={{ position: 'absolute', left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%`, width: 40, height: 40, marginLeft: -20, marginTop: -20 }}
+          style={{ position: 'absolute', left: `${(p.x / W) * 100}%`, top: `${((p.y - 18) / H) * 100}%`, width: 42, height: 46, marginLeft: -21, marginTop: -23 }}
         />
       ))}
       <View style={[ns.pill, { top: 12, left: 12, backgroundColor: color.night }]}>
