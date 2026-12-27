@@ -102,7 +102,6 @@ export default function RouteOpening() {
                 last={i === stops.length - 1}
                 title={st.outlet.name}
                 sub={st.state === 'visited' ? 'Visited' : st.urgent ? 'Promise late' : st.reason}
-                right={st.score}
                 left={
                   <View style={[s.badge, st.state === 'visited' && { backgroundColor: color.night }, st.urgent && st.state !== 'visited' && { backgroundColor: color.redSoft }]}>
                     <T v="monoStrong" c={st.state === 'visited' ? color.brandInverse : st.urgent ? color.red : color.brandDark}>

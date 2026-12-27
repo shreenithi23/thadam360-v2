@@ -50,7 +50,7 @@ export default function Today() {
       {!plan ? (loading ? <Loading /> : <Notice icon={RefreshCw} tone="danger" title="The plan did not load" text={error ?? undefined} action={{ label: 'Try again', onPress: refresh }} />) : null}
       {next && (
         <Section first={!unfinished.length} brand>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Tag label={`${num(next)} · Next stop`} tone="brand" /><Tag label={`Score ${next.score}`} /></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Tag label={`${num(next)} · Next stop`} tone="brand" /></View>
           <T v="titleL" style={{ marginTop: space.x1 }}>{next.outlet.name}</T>
           <T c={color.slate} style={{ marginBottom: space.x1 }}>{next.objective}.</T>
           <Tags><Tag {...trendTag(next.outlet)} />{next.urgent && <Tag label="Late promise" tone="danger" />}{next.outlet.shares_location_with > 0 && <Tag label="Shared building" />}</Tags>
@@ -100,7 +100,7 @@ export default function Today() {
       )}
       {rest.length > 0 && (
         <Section title="After this" right={<IconButton as={Pencil} label="Change the plan" onPress={() => router.push('/plan-edit')} />}>
-          {rest.map((s, i) => <Row key={s.id} last={i === rest.length - 1} title={s.outlet.name} sub={s.reason} right={s.score} left={<View style={{ backgroundColor: color.brandSoft, borderRadius: radius.sm, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}><T v="monoStrong" c={color.brandDark}>{num(s)}</T></View>} onPress={() => router.push(`/outlet/${s.outlet.id}?stop=${s.id}` as any)} />)}
+          {rest.map((s, i) => <Row key={s.id} last={i === rest.length - 1} title={s.outlet.name} sub={s.reason} left={<View style={{ backgroundColor: color.brandSoft, borderRadius: radius.sm, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}><T v="monoStrong" c={color.brandDark}>{num(s)}</T></View>} onPress={() => router.push(`/outlet/${s.outlet.id}?stop=${s.id}` as any)} />)}
         </Section>)}
       {plan && rest.length === 0 && <TextButton label="Change the plan" icon={Pencil} onPress={() => router.push('/plan-edit')} />}
       {done.length + skipped.length > 0 && (
@@ -113,7 +113,7 @@ export default function Today() {
         </Section>)}
       {plan?.left_out.length > 0 && (
         <More label={`${plural(plan.left_out.length, 'outlet')} left out today`}>
-          {plan.left_out.map((o: any) => <Row key={o.outlet_id} title={o.name} sub={o.why} right={o.score} onPress={() => router.push(`/outlet/${o.outlet_id}` as any)} />)}
+          {plan.left_out.map((o: any) => <Row key={o.outlet_id} title={o.name} sub={o.why} onPress={() => router.push(`/outlet/${o.outlet_id}` as any)} />)}
         </More>)}
     </TabScreen>
   );
