@@ -118,17 +118,23 @@ const askGemini: Ask = async (note) => {
   return out;
 };
 
-/** Accepts the model's answer only when every quote and number is really in the note. */
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Accepts only findings whose quote and numbers appear in the note. */
 export function checkAnswer(answer: z.infer<typeof Answer>, note: string, visitDate: string): Draft[] {
-  const plain = (s: string) => s.replace(/\s+/g, ' ').toLowerCase();
+  const hay = norm(note);
   const numbers = new Set(note.match(/\d+/g) ?? []);
   return answer.findings.map((f) => {
-    if (!plain(note).includes(plain(f.source_quote).trim()) || !f.source_quote.trim()) throw new Error('quote is not in the note');
-    if ((f.text.match(/\d+/g) ?? []).some((n) => !numbers.has(n))) throw new Error('number is not in the note');
-    if (f.text.trim().length < 3) throw new Error('empty finding');
+    const quote = f.source_quote?.trim() || '';
+    if (!quote || !hay.includes(norm(quote))) throw new Error(`quote not in note: ${quote}`);
+    const bad = (f.text.match(/\d+/g) ?? []).find((n) => !numbers.has(n));
+    if (bad) throw new Error(`number not in note: ${bad}`);
     return {
-      ...f, text: clip(f.text.trim()), category: f.kind === 'barrier' ? f.category ?? 'other' : null,
-      due_date: f.kind === 'barrier' ? null : dueDate(f.source_quote, visitDate)?.date ?? null,
+      ...f,
+      text: clip(f.text.trim()),
+      source_quote: quote,
+      category: f.kind === 'barrier' ? f.category ?? 'other' : null,
+      due_date: f.kind === 'barrier' ? null : dueDate(quote, visitDate)?.date ?? null,
     };
   });
 }

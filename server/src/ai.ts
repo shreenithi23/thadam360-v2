@@ -4,7 +4,7 @@
 // GEMINI_API_KEY is set or a call fails.
 import { z } from 'zod';
 
-export const geminiModel = () => process.env.GEMINI_MODEL ?? process.env.FIELDIQ_MODEL ?? 'gemini-2.5-flash';
+export const geminiModel = () => process.env.GEMINI_MODEL ?? process.env.FIELDIQ_MODEL ?? 'gemini-3.5-flash-lite';
 
 export async function askGeminiJson<T>(
   system: string,
