@@ -1,26 +1,94 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '@/lib/api';
 import { addDays, clock, EXCEPTION, LABEL, longDay, minutes, today } from '@/lib/format';
 import { Empty, IconButton, Loading, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
+import { Night, Stats } from '@/ui/night';
+import { color, MARGIN, radius, space } from '@/ui/theme';
 
 export default function Visits() {
-  const router = useRouter(), [day, setDay] = useState(today()), { data, error, loading, reload } = useApi(`/dashboard/evidence?date=${day}`), items: any[] = data?.items ?? [];
-  const look = items.filter((v) => v.label !== 'corroborated' || v.exceptions.length || v.acknowledgment_status === 'disputed'), fine = items.filter((v) => !look.includes(v));
-  const row = (v: any) => <Row key={v.visit_id} title={v.outlet.name} onPress={() => router.push(`/visit/${v.visit_id}` as any)} right={<Tag {...{ label: LABEL[v.label].name, tone: LABEL[v.label].tone }} />}
-    sub={[`${v.bdm.name}, ${clock(v.checkin_at)}`, v.status === 'submitted' ? minutes(v.duration_seconds) : 'not submitted', ...v.exceptions.map((x: string) => EXCEPTION[x]), v.acknowledgment_status === 'disputed' && 'Owner disagrees'].filter(Boolean).join('. ')} />;
+  const router = useRouter();
+  const inset = useSafeAreaInsets();
+  const [day, setDay] = useState(today());
+  const { data, error, loading, reload } = useApi(`/dashboard/evidence?date=${day}`);
+  const items: any[] = data?.items ?? [];
+  const look = items.filter((v) => v.label !== 'corroborated' || v.exceptions.length || v.acknowledgment_status === 'disputed');
+  const fine = items.filter((v) => !look.includes(v));
+
+  const row = (v: any, i: number, arr: any[]) => (
+    <Row
+      key={v.visit_id}
+      last={i === arr.length - 1}
+      title={v.outlet.name}
+      onPress={() => router.push(`/visit/${v.visit_id}` as any)}
+      right={<Tag label={LABEL[v.label].name} tone={LABEL[v.label].tone} />}
+      sub={[
+        `${v.bdm.name}, ${clock(v.checkin_at)}`,
+        v.status === 'submitted' ? minutes(v.duration_seconds) : 'not submitted',
+        ...v.exceptions.map((x: string) => EXCEPTION[x]),
+        v.acknowledgment_status === 'disputed' && 'Owner disagrees',
+      ].filter(Boolean).join('. ')}
+    />
+  );
+
   return (
-    <TabScreen title="Visits" note={data ? `${items.length} visits` : undefined} refreshing={loading && !!data} onRefresh={reload}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -12, marginTop: -8 }}>
-        <IconButton as={ChevronLeft} label="Day before" onPress={() => setDay(addDays(day, -1))} /><T v="bodyStrong" style={{ flex: 1, textAlign: 'center' }}>{longDay(day)}</T>
-        {day < today() ? <IconButton as={ChevronRight} label="Day after" onPress={() => setDay(addDays(day, 1))} /> : <View style={{ width: 48 }} />}
+    <TabScreen
+      refreshing={loading && !!data}
+      onRefresh={reload}
+      header={
+        <Night style={{ paddingTop: inset.top + space.x2, paddingHorizontal: MARGIN, paddingBottom: space.x3 }}>
+          <View style={s.heroTop}>
+            <T v="small" c={color.nightMuted}>{longDay(day)} · All territories</T>
+            <View style={s.pill}>
+              <T v="monoStrong" c={color.brandInverse}>EVIDENCE</T>
+            </View>
+          </View>
+          <T v="titleL" c={color.white} accessibilityRole="header" style={{ marginTop: space.x1 }}>Visits</T>
+          <Stats
+            items={[
+              { value: data ? String(items.length) : '–', label: 'total' },
+              { value: data ? String(fine.length) : '–', label: 'proven' },
+              { value: data ? String(look.length) : '–', label: 'needs look' },
+            ]}
+          />
+        </Night>
+      }
+    >
+      <View style={s.dateBar}>
+        <IconButton as={ChevronLeft} label="Day before" onPress={() => setDay(addDays(day, -1))} />
+        <T v="bodyStrong" style={{ flex: 1, textAlign: 'center' }}>{longDay(day)}</T>
+        {day < today() ? <IconButton as={ChevronRight} label="Day after" onPress={() => setDay(addDays(day, 1))} /> : <View style={{ width: 42 }} />}
       </View>
+
       {!data && (error ? <Notice icon={RefreshCw} tone="danger" title="Visits did not load" text={error} action={{ label: 'Try again', onPress: reload }} /> : <Loading />)}
       {data && !items.length && <Empty text="No visits on this day." />}
-      {look.length > 0 && <Section first title="Needs a look">{look.map(row)}</Section>}
-      {fine.length > 0 && <Section first={!look.length} title="Proven">{fine.map(row)}</Section>}
+      {look.length > 0 && <Section first title="Needs a look" right={<Tag label={String(look.length)} tone="warning" />}>{look.map(row)}</Section>}
+      {fine.length > 0 && <Section first={!look.length} title="Proven" right={<Tag label={String(fine.length)} tone="positive" />}>{fine.map(row)}</Section>}
     </TabScreen>
   );
 }
+
+const s = StyleSheet.create({
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pill: {
+    backgroundColor: 'rgba(163,230,53,0.16)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(163,230,53,0.32)',
+  },
+  dateBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: color.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: color.rule,
+  },
+});
