@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ArrowRight, Calendar, Check, CloudOff, Navigation, Pencil, Play, RefreshCw, Sparkles, Store, X } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { ArrowRight, Calendar, Check, ChevronRight, CloudOff, Layers, MapPinOff, Navigation, Pencil, Play, RefreshCw, Sparkles, Store, X } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi, useOutbox } from '@/lib/api';
 import { VISITS } from '@/lib/checkin';
@@ -111,10 +111,53 @@ export default function Today() {
               onPress={ok ? (s.visit ? () => router.push(`/visit/${s.visit.id}` as any) : undefined) : () => router.push(`/stop/${s.id}?plan=${plan.id}` as any)} />;
           })}
         </Section>)}
-      {plan?.left_out.length > 0 && (
-        <More label={`${plural(plan.left_out.length, 'outlet')} left out today`}>
-          {plan.left_out.map((o: any) => <Row key={o.outlet_id} title={o.name} sub={o.why} onPress={() => router.push(`/outlet/${o.outlet_id}` as any)} />)}
-        </More>)}
+      {plan?.left_out.length > 0 && (() => {
+        const left: any[] = plan.left_out;
+        const kindOf = (why: string) =>
+          /no known location/i.test(why) ? 'nogps' : /km from/i.test(why) ? 'far' : 'full';
+        const counts = {
+          full: left.filter((o) => kindOf(o.why) === 'full').length,
+          far: left.filter((o) => kindOf(o.why) === 'far').length,
+          nogps: left.filter((o) => kindOf(o.why) === 'nogps').length,
+        };
+        const meta = {
+          full: { icon: Layers, bg: color.subtle, fg: color.slate, tag: 'Plan full' },
+          far: { icon: Navigation, bg: color.amberSoft, fg: color.amber, tag: 'Too far' },
+          nogps: { icon: MapPinOff, bg: color.redSoft, fg: color.red, tag: 'No GPS' },
+        };
+        return (
+          <More label={`${plural(left.length, 'outlet')} left out today`}>
+            <View style={s.summaryRow}>
+              {counts.full > 0 && <Tag label={`${counts.full} plan full`} tone="neutral" />}
+              {counts.far > 0 && <Tag label={`${counts.far} too far`} tone="warning" />}
+              {counts.nogps > 0 && <Tag label={`${counts.nogps} no GPS`} tone="danger" />}
+            </View>
+            <View style={s.leftGrid}>
+              {left.map((o: any) => {
+                const k = kindOf(o.why), m = meta[k];
+                const shortWhy = k === 'far' ? o.why.replace(" from today's group", ' away').replace(' from today’s group', ' away') : m.tag;
+                return (
+                  <Pressable
+                    key={o.outlet_id}
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/outlet/${o.outlet_id}` as any)}
+                    style={({ pressed }) => [s.leftCard, pressed && { opacity: 0.78, transform: [{ scale: 0.985 }] }]}
+                  >
+                    <View style={[s.leftIcon, { backgroundColor: m.bg }]}>
+                      <Icon as={m.icon} size={15} c={m.fg} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <T v="smallStrong" numberOfLines={1}>{o.name}</T>
+                      <T v="mono" c={m.fg} numberOfLines={1}>{shortWhy}</T>
+                    </View>
+                    <Icon as={ChevronRight} size={16} c={color.slate} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </More>
+        );
+      })()}
     </TabScreen>
   );
 }
@@ -143,5 +186,36 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  leftGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  leftCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.rule,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  leftIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
