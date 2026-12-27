@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarPlus, QrCode, ScanLine, Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { message, recall, send, useApi } from '@/lib/api';
 import { CATEGORY, dayMonth, dueText, FACTOR, istDate, KIND, monthName, plural, trendTag, TYPE } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -59,15 +60,59 @@ export default function Brief() {
             </View>))}
         </More>
         <More label="Six months of billing">
-          <View style={{ flexDirection: 'row', gap: space.x1, height: 128, alignItems: 'flex-end' }}>
-            {b.billing.months.map((m: any, i: number) => (
-              <View key={m.month} accessible accessibilityLabel={`${monthName(m.month)} ${m.amount_display}`} style={{ flex: 1, alignItems: 'center' }}>
-                <T v="mono" c={i === 5 ? color.brandDark : color.slate} style={{ fontSize: 11 }}>{m.amount_display.replace('₹', '')}</T>
-                <View style={{ width: '100%', height: Math.max(4, (m.amount_paise / peak) * 88), marginTop: 4, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: i === 5 ? color.brand : color.brandMuted }} />
-                <T v="mono" c={color.slate}>{monthName(m.month).slice(0, 3)}</T>
-              </View>))}
-          </View>
-          <T v="small" c={color.slate} style={{ marginTop: space.x1 }}>Three-month average before {monthName(b.billing.latest_month)}: {b.billing.average_display}</T>
+          {(() => {
+            const months: any[] = b.billing.months;
+            const W = 320, H = 148, padX = 24, padTop = 28, padBot = 28;
+            const plotW = W - padX * 2, plotH = H - padTop - padBot;
+            const pts = months.map((m, i) => ({
+              x: padX + (months.length === 1 ? plotW / 2 : (i / (months.length - 1)) * plotW),
+              y: padTop + plotH - (m.amount_paise / peak) * plotH,
+              m,
+              last: i === months.length - 1,
+            }));
+            let lineD = `M ${pts[0].x} ${pts[0].y}`;
+            for (let i = 1; i < pts.length; i++) {
+              const prev = pts[i - 1], curr = pts[i];
+              const cx = (prev.x + curr.x) / 2;
+              lineD += ` C ${cx} ${prev.y} ${cx} ${curr.y} ${curr.x} ${curr.y}`;
+            }
+            const areaD = `${lineD} L ${pts[pts.length - 1].x} ${H - padBot} L ${pts[0].x} ${H - padBot} Z`;
+            const avgY = b.billing.average_paise ? padTop + plotH - Math.min(1, b.billing.average_paise / peak) * plotH : null;
+            return (
+              <View style={{ width: '100%' }}>
+                <Svg width="100%" height={160} viewBox={`0 0 ${W} ${H}`}>
+                  <Defs>
+                    <LinearGradient id="billGrad" x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0%" stopColor={color.brand} stopOpacity={0.34} />
+                      <Stop offset="100%" stopColor={color.brand} stopOpacity={0.02} />
+                    </LinearGradient>
+                  </Defs>
+                  {[0.25, 0.5, 0.75, 1].map((g) => (
+                    <Line key={g} x1={padX} y1={padTop + plotH * (1 - g)} x2={W - padX} y2={padTop + plotH * (1 - g)} stroke={color.rule} strokeWidth={1} />
+                  ))}
+                  {avgY !== null && (
+                    <Line x1={padX} y1={avgY} x2={W - padX} y2={avgY} stroke={color.brandDark} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 4" />
+                  )}
+                  <Path d={areaD} fill="url(#billGrad)" />
+                  <Path d={lineD} fill="none" stroke="#65A30D" strokeWidth={2.75} strokeLinecap="round" />
+                  {pts.map((p) => (
+                    <SvgText key={'lbl-' + p.m.month} x={p.x} y={Math.max(14, p.y - 10)} textAnchor="middle" fontSize={10.5} fontWeight={p.last ? '700' : '500'} fill={p.last ? color.brandDark : color.slate}>
+                      {p.m.amount_display.replace('₹', '')}
+                    </SvgText>
+                  ))}
+                  {pts.map((p) => (
+                    <Circle key={'dot-' + p.m.month} cx={p.x} cy={p.y} r={p.last ? 5.5 : 4} fill={p.last ? color.brand : color.surface} stroke={p.last ? color.night : '#65A30D'} strokeWidth={p.last ? 2.5 : 2} />
+                  ))}
+                  {pts.map((p) => (
+                    <SvgText key={'mo-' + p.m.month} x={p.x} y={H - 8} textAnchor="middle" fontSize={10.5} fontWeight={p.last ? '700' : '500'} fill={p.last ? color.ink : color.slate}>
+                      {monthName(p.m.month).slice(0, 3)}
+                    </SvgText>
+                  ))}
+                </Svg>
+                <T v="small" c={color.slate} style={{ marginTop: 4 }}>Three-month average before {monthName(b.billing.latest_month)}: {b.billing.average_display}</T>
+              </View>
+            );
+          })()}
         </More>
         <More label="Shop details and dues">
           <Row title="Type" sub={`${TYPE[o.type]}, ${o.town}`} /><Row title="Dues" sub="Not in the data yet" last />
