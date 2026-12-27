@@ -35,7 +35,7 @@ function Screens() {
         <Stack.Screen name="visit/[id]/checked-in" options={{ gestureEnabled: false }} /><Stack.Screen name="visit/[id]/work" /><Stack.Screen name="visit/[id]/findings" /><Stack.Screen name="visit/[id]/owner" />
         <Stack.Screen name="visit/[id]/submitted" options={{ gestureEnabled: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={session?.role === 'manager'} redirectTo={home}><Stack.Screen name="(manager)" /><Stack.Screen name="sticker" /><Stack.Screen name="settings" /></Stack.Protected>
+      <Stack.Protected guard={session?.role === 'manager'} redirectTo={home}><Stack.Screen name="(manager)" /><Stack.Screen name="add-outlet" /><Stack.Screen name="add-bdm" /><Stack.Screen name="sticker" /><Stack.Screen name="settings" /></Stack.Protected>
       <Stack.Protected guard={!!session} redirectTo={home}><Stack.Screen name="outlet/[id]" /><Stack.Screen name="promise/[id]" /><Stack.Screen name="visit/[id]/index" /></Stack.Protected>
     </Stack>
     {intro && <Intro onDone={() => setIntro(false)} />}

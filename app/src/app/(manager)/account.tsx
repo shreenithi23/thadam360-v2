@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { CircleCheck, LogOut, QrCode, SlidersHorizontal } from 'lucide-react-native';
+import { CircleCheck, LogOut, QrCode, SlidersHorizontal, Store, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,9 +56,21 @@ export default function Account() {
     >
       <Section first title="Controls">
         <Row
+          title="Add a shop"
+          sub="Create a new outlet and generate its QR sticker"
+          left={<View style={[s.toolIcon, { backgroundColor: color.brandSoft }]}><Icon as={Store} size={17} c={color.brandDark} /></View>}
+          onPress={() => router.push('/add-outlet')}
+        />
+        <Row
+          title="Add a BDM"
+          sub="Register a new field rep with sign-in code and PIN"
+          left={<View style={[s.toolIcon, { backgroundColor: color.greenSoft }]}><Icon as={UserPlus} size={17} c={color.green} /></View>}
+          onPress={() => router.push('/add-bdm')}
+        />
+        <Row
           title="Reissue a sticker"
           sub="Replace a lost or copied counter sticker"
-          left={<View style={[s.toolIcon, { backgroundColor: color.brandSoft }]}><Icon as={QrCode} size={17} c={color.brandDark} /></View>}
+          left={<View style={[s.toolIcon, { backgroundColor: color.amberSoft }]}><Icon as={QrCode} size={17} c={color.amber} /></View>}
           onPress={() => router.push('/sticker')}
         />
         <Row

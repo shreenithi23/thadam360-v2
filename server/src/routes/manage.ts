@@ -215,6 +215,83 @@ export function managerRoutes(route: Route) {
     return { items: await history(q, query.entity_type, query.entity_id) };
   });
 
+  route('GET', '/admin/bdms', 'manager', async ({ q }) => {
+    const items = await q.query('SELECT id, code, name, territory, active, created_at FROM bdms ORDER BY code');
+    return { items };
+  });
+
+  route('POST', '/admin/bdms', 'manager', async (c) => {
+    const { q, body, actor } = c;
+    validate(body, {
+      code: str(2, 20, true, /^[A-Za-z0-9_-]+$/, 'letters, numbers, - or _ only'),
+      name: str(2, 120, true),
+      territory: str(2, 80, true),
+      pin: str(4, 6, true, /^\d{4,6}$/, 'must be 4 to 6 digits'),
+    });
+    const code = body.code.trim().toUpperCase();
+    const [exists] = await q.query('SELECT 1 FROM bdms WHERE code = $1', [code]);
+    if (exists) throw new ApiError(409, 'duplicate', `BDM code ${code} already exists`);
+    const id = newId('bdm'), at = iso(now());
+    const name = body.name.trim(), territory = body.territory.trim();
+    const [bdm] = await q.query(
+      'INSERT INTO bdms (id, code, name, territory, pin_hash, active, created_at) VALUES ($1,$2,$3,$4,$5,true,$6) RETURNING id, code, name, territory, active, created_at',
+      [id, code, name, territory, hashPin(body.pin), at],
+    );
+    await audit(q, actor, 'bdm', id, 'create', { new: { code, name, territory } });
+    c.status(201);
+    return { bdm };
+  }, { secret: true });
+
+  route('POST', '/admin/outlets', 'manager', async (c) => {
+    const { q, body, actor } = c;
+    validate(body, {
+      code: str(2, 30, true, /^[A-Za-z0-9_-]+$/, 'letters, numbers, - or _ only'),
+      name: str(2, 140, true),
+      type: oneOf(['multi_brand', 'single_brand', 'large_format'], true),
+      town: str(2, 80, true),
+      territory: str(2, 80, true),
+      assigned_bdm_id: str(1, 60),
+    });
+    const lat = body.lat == null || body.lat === '' ? null : Number(body.lat);
+    const lng = body.lng == null || body.lng === '' ? null : Number(body.lng);
+    if ((lat === null) !== (lng === null)) failed([{ field: 'lat', rule: 'pair', message: 'Provide both latitude and longitude, or leave both empty' }]);
+    if (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) failed([{ field: 'lat', rule: 'range', message: 'must be between -90 and 90' }]);
+    if (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) failed([{ field: 'lng', rule: 'range', message: 'must be between -180 and 180' }]);
+
+    const code = body.code.trim().toUpperCase();
+    const [exists] = await q.query('SELECT 1 FROM outlets WHERE code = $1', [code]);
+    if (exists) throw new ApiError(409, 'duplicate', `Outlet code ${code} already exists`);
+
+    const assignedId = body.assigned_bdm_id?.trim() || null;
+    if (assignedId) {
+      const [b] = await q.query('SELECT 1 FROM bdms WHERE id = $1', [assignedId]);
+      if (!b) throw notFound('BDM');
+    }
+
+    let shares = 0;
+    if (lat !== null && lng !== null) {
+      const peers = await q.query('SELECT id, lat, lng FROM outlets WHERE lat IS NOT NULL AND lng IS NOT NULL');
+      shares = peers.filter((p) => metres({ lat, lng }, p as any) <= 15).length;
+    }
+
+    const id = newId('out'), at = iso(now());
+    const name = body.name.trim(), town = body.town.trim(), territory = body.territory.trim();
+    const [outlet] = await q.query(
+      `INSERT INTO outlets (id, code, name, type, town, territory, lat, lng, shares_location_with, assigned_bdm_id, status, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'active',$11,$11)
+       RETURNING id, code, name, type, town, territory, lat, lng, shares_location_with, assigned_bdm_id, status, created_at`,
+      [id, code, name, body.type, town, territory, lat, lng, shares, assignedId, at],
+    );
+
+    // Issue the initial counter sticker token right away
+    const token = randomBytes(18).toString('base64url');
+    const qrtId = newId('qrt');
+    await q.query('INSERT INTO outlet_qr_tokens (id, outlet_id, token_hash, issued_at) VALUES ($1,$2,$3,$4)', [qrtId, id, sha256(token), at]);
+    await audit(q, actor, 'outlet', id, 'create', { new: { code, name, type: body.type, town, territory, qr_token: qrtId } });
+    c.status(201);
+    return { outlet, token, qr_payload: `fieldiq://o/${token}`, issued_at: at };
+  }, { secret: true });
+
   route('POST', '/admin/outlets/:id/qr', 'manager', async ({ q, params, actor }) => {
     const [o] = await q.query('SELECT id FROM outlets WHERE id = $1 FOR UPDATE', [params.id]);
     if (!o) throw notFound('Outlet');
