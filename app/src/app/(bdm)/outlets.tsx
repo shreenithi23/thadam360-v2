@@ -2,11 +2,14 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '@/lib/api';
 import { dayMonth, istDate, trendTag } from '@/lib/format';
+import { useSession } from '@/lib/session';
 import { Choices, Empty, Field, Icon, Loading, Notice, Section, T, TabScreen, Tag } from '@/ui/kit';
+import { Night, Stats } from '@/ui/night';
 import { OutletsMap } from '@/ui/outlets-map';
-import { color } from '@/ui/theme';
+import { color, MARGIN, radius, space } from '@/ui/theme';
 
 const FILTERS = [{ value: '', label: 'All' }, { value: 'dormant', label: 'Stopped' }, { value: 'declining', label: 'Declining' }, { value: 'growing', label: 'Growing' }];
 
@@ -19,6 +22,8 @@ function dotColor(o: any) {
 
 export default function Outlets() {
   const router = useRouter();
+  const inset = useSafeAreaInsets();
+  const { session } = useSession();
   const [text, setText] = useState('');
   const [trend, setTrend] = useState('');
 
@@ -26,6 +31,12 @@ export default function Outlets() {
   const { data, error, loading, reload } = useApi('/outlets?limit=100');
   const allItems: any[] = data?.items ?? [];
   const q = text.trim().toLowerCase();
+
+  const counts = useMemo(() => ({
+    stopped: allItems.filter((o) => o.trend === 'dormant').length,
+    declining: allItems.filter((o) => o.trend === 'declining').length,
+    growing: allItems.filter((o) => o.trend === 'growing').length,
+  }), [allItems]);
 
   const items = useMemo(() => {
     return allItems.filter((o) => {
@@ -38,9 +49,33 @@ export default function Outlets() {
   const activeIds = useMemo(() => new Set(items.map((o) => o.id)), [items]);
 
   return (
-    <TabScreen title="Outlets" refreshing={loading && !!data} onRefresh={reload}>
-      <Field label="Search" value={text} onChangeText={setText} placeholder="Name or outlet code" autoCorrect={false} />
-      <Choices value={trend} options={FILTERS} onChange={setTrend} />
+    <TabScreen
+      refreshing={loading && !!data}
+      onRefresh={reload}
+      header={
+        <Night style={{ paddingTop: inset.top + space.x2, paddingHorizontal: MARGIN, paddingBottom: space.x3 }}>
+          <View style={s.heroTop}>
+            <T v="small" c={color.nightMuted}>{session?.bdm?.territory ?? 'Territory'} · {allItems.length} outlets</T>
+            <View style={s.pill}>
+              <T v="monoStrong" c={color.brandInverse}>LIVE MAP</T>
+            </View>
+          </View>
+          <T v="titleL" c={color.white} accessibilityRole="header" style={{ marginTop: space.x1 }}>Outlets</T>
+          <Stats
+            items={[
+              { value: data ? String(counts.stopped) : '–', label: 'stopped' },
+              { value: data ? String(counts.declining) : '–', label: 'declining' },
+              { value: data ? String(counts.growing) : '–', label: 'growing' },
+            ]}
+          />
+        </Night>
+      }
+    >
+      <View style={s.controls}>
+        <Field label="Search" value={text} onChangeText={setText} placeholder="Name or outlet code" autoCorrect={false} />
+        <Choices value={trend} options={FILTERS} onChange={setTrend} />
+      </View>
+
       {data && allItems.length > 0 && (
         <OutletsMap
           allItems={allItems}
@@ -80,11 +115,28 @@ export default function Outlets() {
 }
 
 const s = StyleSheet.create({
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pill: {
+    backgroundColor: 'rgba(163,230,53,0.16)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(163,230,53,0.32)',
+  },
+  controls: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    padding: space.x2,
+    paddingBottom: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(15,24,19,0.06)',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 48,
+    minHeight: 50,
     paddingVertical: 10,
     paddingHorizontal: 6,
     borderBottomWidth: 1,
