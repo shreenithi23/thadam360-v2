@@ -1,3 +1,5 @@
+import { Platform, type ViewStyle } from 'react-native';
+
 export const color = {
   // Salesora-inspired light mist canvas with crisp elevated white cards
   canvas: '#F2F5F3',
@@ -40,6 +42,27 @@ export const cardShadow = {
   shadowRadius: 16,
   elevation: 3,
 } as const;
+
+/** Translucent liquid-glass treatment for icon badges (frosted blur + specular highlight on web). */
+export function glassIcon(tint = 'rgba(255,255,255,0.58)'): ViewStyle {
+  return {
+    backgroundColor: tint,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.72)',
+    shadowColor: '#0E1712',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 2,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(12px) saturate(165%)',
+          WebkitBackdropFilter: 'blur(12px) saturate(165%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -1px 0 rgba(14,23,18,0.06), 0 4px 12px rgba(14,23,18,0.09)',
+        } as any)
+      : {}),
+  };
+}
 
 /** 8dp grid, with a 4dp half step for text pairs. */
 export const space = { half: 4, x1: 8, x2: 16, x3: 24, x4: 32 };

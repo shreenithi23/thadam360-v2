@@ -1,6 +1,6 @@
 import { Tabs, useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, T } from './kit';
 import { cardShadow, color, MARGIN, radius, space } from './theme';
@@ -43,13 +43,20 @@ const s = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
-    backgroundColor: color.night,
+    backgroundColor: Platform.OS === 'web' ? 'rgba(14,23,18,0.82)' : color.night,
     borderRadius: radius.pill,
     padding: 6,
     gap: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.16)',
     ...cardShadow,
+    ...(Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(18px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 12px 28px rgba(14,23,18,0.28)',
+        } as any)
+      : {}),
   },
   item: {
     flex: 1,

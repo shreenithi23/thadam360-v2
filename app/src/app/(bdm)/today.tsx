@@ -9,7 +9,7 @@ import { usePlan } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import { Bar, Empty, Icon, IconButton, Loading, More, Notice, Primary, Row, Section, T, TabScreen, Tag, Tags, TextButton } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
-import { color, MARGIN, radius, space } from '@/ui/theme';
+import { color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
 
 function visitHref(v: { id: string; status: string }) { return v.status === 'submitted' ? `/visit/${v.id}` : `/visit/${v.id}/work`; }
 
@@ -180,12 +180,13 @@ const s = StyleSheet.create({
     gap: 4,
   },
   stopIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+    ...glassIcon(),
   },
   summaryRow: {
     flexDirection: 'row',
@@ -212,10 +213,11 @@ const s = StyleSheet.create({
     paddingVertical: 11,
   },
   leftIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.sm,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
+    ...glassIcon(),
   },
 });

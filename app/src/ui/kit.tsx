@@ -6,7 +6,7 @@ import {
   type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cardShadow, color, MARGIN, radius, space, tones, TOUCH, type, type Tone, type TypeName } from './theme';
+import { cardShadow, color, glassIcon, MARGIN, radius, space, tones, TOUCH, type, type Tone, type TypeName } from './theme';
 
 export function T({ v = 'body', c = color.ink, style, ...p }: TextProps & { v?: TypeName; c?: string }) {
   return <Text {...p} maxFontSizeMultiplier={1.6} style={[type[v], { color: c }, style]} />;
@@ -258,7 +258,7 @@ const s = StyleSheet.create({
   outline: { minHeight: 48, borderWidth: 1, borderColor: color.rule },
   textButton: { minHeight: TOUCH, paddingHorizontal: space.x1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.x1 },
   iconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  circleBtn: { width: 42, height: 42, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1, borderColor: color.rule, alignItems: 'center', justifyContent: 'center' },
+  circleBtn: { width: 42, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', ...glassIcon('rgba(255,255,255,0.72)') },
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: MARGIN, gap: 12, backgroundColor: color.canvas },
   tabTitle: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: MARGIN, paddingBottom: space.x1 },
   notePill: { backgroundColor: color.brandSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
@@ -287,18 +287,18 @@ const s = StyleSheet.create({
     marginTop: space.x1,
   },
   moreHead: { minHeight: 50, paddingHorizontal: space.x2, flexDirection: 'row', alignItems: 'center', gap: space.x1 },
-  chevronPill: { width: 28, height: 28, borderRadius: radius.pill, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  chevronPill: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', ...glassIcon('rgba(255,255,255,0.68)') },
   row: { minHeight: 60, paddingVertical: 10, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: color.rule },
   scorePill: { backgroundColor: color.subtle, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, alignSelf: 'flex-start' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   notice: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: radius.md, alignItems: 'flex-start' },
-  noticeIcon: { width: 32, height: 32, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
+  noticeIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', ...glassIcon('rgba(255,255,255,0.52)') },
   input: { outlineWidth: 0, minHeight: 48, borderWidth: 1, borderColor: color.control, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 12, color: color.ink, backgroundColor: color.canvas },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.x1 },
   choice: { minHeight: 44, minWidth: 56, flexGrow: 1, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.rule, borderRadius: radius.pill, backgroundColor: color.canvas },
   sheet: { backgroundColor: color.surface, paddingHorizontal: MARGIN, paddingTop: 10, maxHeight: '90%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   handle: { width: 40, height: 4, borderRadius: radius.pill, backgroundColor: color.control, alignSelf: 'center', marginBottom: 6 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
-  tickBadge: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  tickBadge: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', ...glassIcon('rgba(255,255,255,0.52)') },
 });

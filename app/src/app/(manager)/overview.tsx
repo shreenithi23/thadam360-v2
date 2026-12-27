@@ -7,7 +7,7 @@ import { useApi } from '@/lib/api';
 import { CATEGORY, dayMonth, dueText, istDate, longDay, plural, today } from '@/lib/format';
 import { Bar, Empty, Icon, Loading, More, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
-import { cardShadow, color, MARGIN, radius, space } from '@/ui/theme';
+import { cardShadow, color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
 
 const REVIEW: Record<string, string> = {
   territory_mismatch: 'Outside own territory',
@@ -356,11 +356,12 @@ const s = StyleSheet.create({
     ...cardShadow,
   },
   pulseIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    ...glassIcon(),
   },
   stackedBar: {
     height: 12,
