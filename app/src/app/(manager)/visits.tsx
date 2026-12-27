@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '@/lib/api';
 import { addDays, clock, EXCEPTION, LABEL, longDay, minutes, today } from '@/lib/format';
-import { Empty, IconButton, Loading, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
+import { Calendar } from '@/ui/calendar';
+import { Empty, Icon, IconButton, Loading, Notice, Row, Section, Sheet, T, TabScreen, Tag } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
 import { color, MARGIN, radius, space } from '@/ui/theme';
 
@@ -13,6 +14,7 @@ export default function Visits() {
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const [day, setDay] = useState(today());
+  const [picking, setPicking] = useState(false);
   const { data, error, loading, reload } = useApi(`/dashboard/evidence?date=${day}`);
   const items: any[] = data?.items ?? [];
   const look = items.filter((v) => v.label !== 'corroborated' || v.exceptions.length || v.acknowledgment_status === 'disputed');
@@ -59,9 +61,16 @@ export default function Visits() {
     >
       <View style={s.dateBar}>
         <IconButton as={ChevronLeft} label="Day before" onPress={() => setDay(addDays(day, -1))} />
-        <T v="bodyStrong" style={{ flex: 1, textAlign: 'center' }}>{longDay(day)}</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Pick a date" onPress={() => setPicking(true)} style={({ pressed }) => [s.dateBtn, pressed && { opacity: 0.7 }]}>
+          <Icon as={CalendarDays} size={16} c={color.brandDark} />
+          <T v="bodyStrong">{longDay(day)}</T>
+        </Pressable>
         {day < today() ? <IconButton as={ChevronRight} label="Day after" onPress={() => setDay(addDays(day, 1))} /> : <View style={{ width: 42 }} />}
       </View>
+
+      <Sheet open={picking} title="Pick a date" onClose={() => setPicking(false)}>
+        <Calendar value={day} max={today()} onPick={(d) => { setDay(d); setPicking(false); }} />
+      </Sheet>
 
       {!data && (error ? <Notice icon={RefreshCw} tone="danger" title="Visits did not load" text={error} action={{ label: 'Try again', onPress: reload }} /> : <Loading />)}
       {data && !items.length && <Empty text="No visits on this day." />}
@@ -90,5 +99,14 @@ const s = StyleSheet.create({
     paddingVertical: 4,
     borderWidth: 1,
     borderColor: color.rule,
+  },
+  dateBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 40,
+    borderRadius: radius.pill,
   },
 });
