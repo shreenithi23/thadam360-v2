@@ -9,8 +9,10 @@ import { Calendar } from '@/ui/calendar';
 import { Empty, Icon, IconButton, Loading, Notice, Row, Section, Sheet, T, TabScreen, Tag } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
 import { color, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
 
 export default function Visits() {
+  useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const [day, setDay] = useState(today());
@@ -59,7 +61,7 @@ export default function Visits() {
         </Night>
       }
     >
-      <View style={s.dateBar}>
+      <View style={[s.dateBar, { backgroundColor: color.surface, borderColor: color.rule }]}>
         <IconButton as={ChevronLeft} label="Day before" onPress={() => setDay(addDays(day, -1))} />
         <Pressable accessibilityRole="button" accessibilityLabel="Pick a date" onPress={() => setPicking(true)} style={({ pressed }) => [s.dateBtn, pressed && { opacity: 0.7 }]}>
           <Icon as={CalendarDays} size={16} c={color.brandDark} />
@@ -93,12 +95,10 @@ const s = StyleSheet.create({
   dateBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: color.surface,
     borderRadius: radius.pill,
     paddingHorizontal: 6,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: color.rule,
   },
   dateBtn: {
     flex: 1,

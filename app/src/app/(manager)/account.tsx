@@ -8,6 +8,8 @@ import { useSession } from '@/lib/session';
 import { Icon, More, Notice, Row, Secondary, Section, T, TabScreen } from '@/ui/kit';
 import { Night } from '@/ui/night';
 import { color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
+import { ThemeSection } from '@/ui/theme-toggle';
 
 const JOBS = [
   ['overdue', 'Mark late promises'],
@@ -17,6 +19,7 @@ const JOBS = [
 ];
 
 export default function Account() {
+  useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const { signOut, base } = useSession();
@@ -81,6 +84,8 @@ export default function Account() {
           onPress={() => router.push('/settings')}
         />
       </Section>
+
+      <ThemeSection />
 
       <More label="Run a scheduled job now">
         <View style={{ gap: space.x1 }}>

@@ -15,6 +15,8 @@ import { useSession } from '@/lib/session';
 import { Bar, Choices, Icon, More, Notice, Primary, Row, Secondary, Section, Sheet, T, TabScreen, Tag, TextButton } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
 import { color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
+import { ThemeSection } from '@/ui/theme-toggle';
 
 type Lang = 'mixed' | 'ta' | 'en';
 const LANG_KEY = 'voice_note_language';
@@ -30,6 +32,7 @@ function initials(name: string) {
 }
 
 export default function Me() {
+  useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const { session, signOut, base, demo, shopGps, setShopGps } = useSession();
@@ -157,7 +160,7 @@ export default function Me() {
             accessibilityRole={p.onPress ? 'button' : undefined}
             disabled={!p.onPress}
             onPress={p.onPress}
-            style={({ pressed }) => [s.permRow, i === perms.length - 1 && { borderBottomWidth: 0 }, pressed && { opacity: 0.72 }]}
+            style={({ pressed }) => [s.permRow, { borderBottomColor: color.rule }, i === perms.length - 1 && { borderBottomWidth: 0 }, pressed && { opacity: 0.72 }]}
           >
             <View style={[s.permIcon, { backgroundColor: p.ok ? color.greenSoft : color.amberSoft }]}>
               <Icon as={p.icon} size={16} c={p.ok ? color.green : color.amber} />
@@ -170,6 +173,9 @@ export default function Me() {
           </Pressable>
         ))}
       </Section>
+
+      {/* Appearance */}
+      <ThemeSection />
 
       {/* Voice Note Language */}
       <Section title="Voice note language" right="saved on phone">
@@ -242,7 +248,6 @@ const s = StyleSheet.create({
     gap: 12,
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: color.rule,
   },
   permIcon: {
     width: 34,

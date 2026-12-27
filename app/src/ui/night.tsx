@@ -3,12 +3,14 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { T } from './kit';
 import { color, radius, space } from './theme';
+import { useTheme } from './theme-context';
 
 /** Deep emerald-charcoal hero card with soft lime-green ambient glow. */
 export function Night({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  useTheme();
   const [b, setB] = useState({ w: 0, h: 0 });
   return (
-    <View style={[s.hero, style]} onLayout={(e) => setB({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View style={[s.hero, { backgroundColor: color.night }, style]} onLayout={(e) => setB({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {b.w > 0 && (
         <Svg style={StyleSheet.absoluteFill} width={b.w} height={b.h} pointerEvents="none">
           <Defs>
@@ -54,7 +56,7 @@ export function Stats({ items }: { items: { value: string; label: string }[] }) 
 }
 
 const s = StyleSheet.create({
-  hero: { backgroundColor: color.night, overflow: 'hidden', borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  hero: { overflow: 'hidden', borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   stats: { flexDirection: 'row', gap: space.x1, marginTop: space.x2 },
   statCard: {
     flex: 1,

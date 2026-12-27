@@ -13,11 +13,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { homeFor, SessionProvider, useSession } from '@/lib/session';
 import { Intro } from '@/ui/intro';
 import { color } from '@/ui/theme';
+import { ThemeProvider, useTheme } from '@/ui/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Screens() {
   const { ready, session } = useSession();
+  const { mode, isDark } = useTheme();
   const [fonts, fontError] = useFonts({ InterTight_300Light, InterTight_400Regular, InterTight_500Medium, GeistMono_400Regular, GeistMono_500Medium });
   const [intro, setIntro] = useState(true);
   const show = ready && (fonts || !!fontError);
@@ -25,7 +27,7 @@ function Screens() {
   if (!show) return null;
   const home = homeFor(session) as any;
   return (<View style={{ flex: 1, backgroundColor: color.night }}>
-    <StatusBar style={intro ? 'light' : 'auto'} />
+    <StatusBar style={intro || isDark ? 'light' : 'dark'} />
     <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: color.canvas } }}>
       <Stack.Screen name="index" />
       <Stack.Protected guard={!session} redirectTo={home}><Stack.Screen name="sign-in" /></Stack.Protected>
@@ -41,4 +43,4 @@ function Screens() {
     {intro && <Intro onDone={() => setIntro(false)} />}
   </View>);
 }
-export default function Root() { return <SafeAreaProvider><SessionProvider><Screens /></SessionProvider></SafeAreaProvider>; }
+export default function Root() { return <SafeAreaProvider><ThemeProvider><SessionProvider><Screens /></SessionProvider></ThemeProvider></SafeAreaProvider>; }

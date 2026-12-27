@@ -8,6 +8,7 @@ import { CATEGORY, dayMonth, dueText, istDate, longDay, plural, today } from '@/
 import { Bar, Empty, Icon, Loading, More, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
 import { cardShadow, color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
 
 const REVIEW: Record<string, string> = {
   territory_mismatch: 'Outside own territory',
@@ -138,7 +139,7 @@ function PulseCard({ icon, label, value, hint, tone = 'neutral' }: {
     neutral: { bg: color.brandSoft, fg: color.brandDark },
   }[tone];
   return (
-    <View style={s.pulseCard}>
+    <View style={[s.pulseCard, { backgroundColor: color.surface, borderColor: color.rule }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={[s.pulseIcon, { backgroundColor: palette.bg }]}>
           <Icon as={icon} size={16} c={palette.fg} />
@@ -152,6 +153,7 @@ function PulseCard({ icon, label, value, hint, tone = 'neutral' }: {
 }
 
 export default function Overview() {
+  useTheme();
   const router = useRouter(), inset = useSafeAreaInsets(), to = (p: string) => () => router.push(p as any);
   const team = useApi('/dashboard/today');
   const proof = useApi('/dashboard/evidence');
@@ -292,7 +294,7 @@ export default function Overview() {
 
         <View style={s.bentoCol}>
           {digestHeadlines.length > 0 && (
-            <View style={s.insightCard}>
+            <View style={[s.insightCard, { backgroundColor: color.brandSoft, borderColor: color.brandMuted }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <View style={s.sparkBadge}><Icon as={Sparkles} size={15} c={color.brandInk} /></View>
                 <T v="heading" c={color.brandInk} style={{ flex: 1 }}>Daily digest</T>
@@ -321,7 +323,7 @@ export default function Overview() {
           {neglected.data && (
             <Section title="Neglected outlets" right="score 60+, 30+ days">
               {out.slice(0, 4).map((o: any, i: number) => (
-                <Pressable key={o.id} accessibilityRole="button" onPress={to(`/outlet/${o.id}`)} style={[s.compactRow, i === Math.min(out.length, 4) - 1 && { borderBottomWidth: 0 }]}>
+                <Pressable key={o.id} accessibilityRole="button" onPress={to(`/outlet/${o.id}`)} style={[s.compactRow, { borderBottomColor: color.rule }, i === Math.min(out.length, 4) - 1 && { borderBottomWidth: 0 }]}>
                   <T v="smallStrong" numberOfLines={1} style={{ flex: 1 }}>{o.name}</T>
                   <T v="mono" c={color.slate}>{o.territory}</T>
                   <Tag label={String(o.score)} tone="warning" />
@@ -382,11 +384,9 @@ const s = StyleSheet.create({
   pulseCard: {
     flexBasis: 160,
     flexGrow: 1,
-    backgroundColor: color.surface,
     borderRadius: radius.lg,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(15,24,19,0.05)',
     ...cardShadow,
   },
   pulseIcon: {
@@ -403,20 +403,17 @@ const s = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   insightCard: {
-    backgroundColor: color.brandSoft,
     borderRadius: radius.lg,
     padding: space.x2,
     borderWidth: 1,
-    borderColor: color.brandMuted,
   },
-  sparkBadge: { width: 28, height: 28, borderRadius: radius.pill, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center' },
-  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.brandDark, marginTop: 7 },
+  sparkBadge: { width: 28, height: 28, borderRadius: radius.pill, backgroundColor: '#A3E635', alignItems: 'center', justifyContent: 'center' },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#65A30D', marginTop: 7 },
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: color.rule,
   },
 });

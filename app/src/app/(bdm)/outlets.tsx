@@ -10,6 +10,7 @@ import { Choices, Empty, Field, Icon, Loading, Notice, Section, T, TabScreen, Ta
 import { Night, Stats } from '@/ui/night';
 import { OutletsMap } from '@/ui/outlets-map';
 import { color, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
 
 const FILTERS = [{ value: '', label: 'All' }, { value: 'dormant', label: 'Stopped' }, { value: 'declining', label: 'Declining' }, { value: 'growing', label: 'Growing' }];
 
@@ -21,6 +22,7 @@ function dotColor(o: any) {
 }
 
 export default function Outlets() {
+  useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const { session } = useSession();
@@ -71,7 +73,7 @@ export default function Outlets() {
         </Night>
       }
     >
-      <View style={s.controls}>
+      <View style={[s.controls, { backgroundColor: color.surface, borderColor: color.rule }]}>
         <Field label="Search" value={text} onChangeText={setText} placeholder="Name or outlet code" autoCorrect={false} />
         <Choices value={trend} options={FILTERS} onChange={setTrend} />
       </View>
@@ -95,7 +97,7 @@ export default function Outlets() {
                 accessibilityRole="button"
                 accessibilityLabel={`${o.name}, ${tag.label}, last visit ${visitedText}`}
                 onPress={() => router.push(`/outlet/${o.id}` as any)}
-                style={({ pressed }) => [s.row, i === items.length - 1 && { borderBottomWidth: 0 }, pressed && { backgroundColor: color.canvas }]}
+                style={({ pressed }) => [s.row, { borderBottomColor: color.rule }, i === items.length - 1 && { borderBottomWidth: 0 }, pressed && { backgroundColor: color.canvas }]}
               >
                 <View style={[s.dot, { backgroundColor: dotColor(o) }]} />
                 <T v="smallStrong" numberOfLines={1} style={s.name}>{o.name}</T>
@@ -125,12 +127,10 @@ const s = StyleSheet.create({
     borderColor: 'rgba(163,230,53,0.32)',
   },
   controls: {
-    backgroundColor: color.surface,
     borderRadius: radius.lg,
     padding: space.x2,
     paddingBottom: 6,
     borderWidth: 1,
-    borderColor: 'rgba(15,24,19,0.06)',
   },
   row: {
     flexDirection: 'row',
@@ -140,7 +140,6 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 6,
     borderBottomWidth: 1,
-    borderBottomColor: color.rule,
     borderRadius: 8,
   },
   dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },

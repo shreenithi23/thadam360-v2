@@ -10,10 +10,12 @@ import { useSession } from '@/lib/session';
 import { Bar, Empty, Icon, IconButton, Loading, More, Notice, Primary, Row, Section, T, TabScreen, Tag, Tags, TextButton } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
 import { color, glassIcon, MARGIN, radius, space } from '@/ui/theme';
+import { useTheme } from '@/ui/theme-context';
 
 function visitHref(v: { id: string; status: string }) { return v.status === 'submitted' ? `/visit/${v.id}` : `/visit/${v.id}/work`; }
 
 export default function Today() {
+  useTheme();
   const router = useRouter(), inset = useSafeAreaInsets(), { session } = useSession(), { plan, error, stale, loading, reload } = usePlan();
   const visits = useApi(VISITS), late = useApi('/commitments?overdue=true&status=open,in_progress&limit=100');
   const { waiting } = useOutbox(), me = session!.bdm!;
@@ -58,21 +60,21 @@ export default function Today() {
           <Primary label="Open brief" icon={ArrowRight} onPress={() => router.push(`/outlet/${next.outlet.id}?stop=${next.id}` as any)} />
           <More label="More about this stop">
             <View style={s.stopGrid}>
-              <View style={s.stopTile}>
+              <View style={[s.stopTile, { backgroundColor: color.surface, borderColor: color.rule }]}>
                 <View style={[s.stopIcon, { backgroundColor: color.brandSoft }]}>
                   <Icon as={Sparkles} size={16} c={color.brandDark} />
                 </View>
                 <T v="mono" c={color.slate}>WHY TODAY</T>
                 <T v="bodyStrong">{next.reason}</T>
               </View>
-              <View style={s.stopTile}>
+              <View style={[s.stopTile, { backgroundColor: color.surface, borderColor: color.rule }]}>
                 <View style={[s.stopIcon, { backgroundColor: color.subtle }]}>
                   <Icon as={Store} size={16} c={color.ink} />
                 </View>
                 <T v="mono" c={color.slate}>SHOP TYPE</T>
                 <T v="bodyStrong">{TYPE[next.outlet.type]}</T>
               </View>
-              <View style={s.stopTile}>
+              <View style={[s.stopTile, { backgroundColor: color.surface, borderColor: color.rule }]}>
                 <View style={[s.stopIcon, { backgroundColor: color.amberSoft }]}>
                   <Icon as={Calendar} size={16} c={color.amber} />
                 </View>
@@ -80,7 +82,7 @@ export default function Today() {
                 <T v="bodyStrong">{next.outlet.last_visit_at ? `${plural(daysBetween(istDate(next.outlet.last_visit_at), day), 'day')} ago` : 'Never'}</T>
                 {next.outlet.last_visit_at && <T v="small" c={color.slate}>{dayMonth(istDate(next.outlet.last_visit_at))}</T>}
               </View>
-              <View style={s.stopTile}>
+              <View style={[s.stopTile, { backgroundColor: color.surface, borderColor: color.rule }]}>
                 <View style={[s.stopIcon, { backgroundColor: color.greenSoft }]}>
                   <Icon as={Navigation} size={16} c={color.green} />
                 </View>
@@ -141,7 +143,7 @@ export default function Today() {
                     key={o.outlet_id}
                     accessibilityRole="button"
                     onPress={() => router.push(`/outlet/${o.outlet_id}` as any)}
-                    style={({ pressed }) => [s.leftCard, pressed && { opacity: 0.78, transform: [{ scale: 0.985 }] }]}
+                    style={({ pressed }) => [s.leftCard, { backgroundColor: color.surface, borderColor: color.rule }, pressed && { opacity: 0.78, transform: [{ scale: 0.985 }] }]}
                   >
                     <View style={[s.leftIcon, { backgroundColor: m.bg }]}>
                       <Icon as={m.icon} size={15} c={m.fg} />
@@ -172,10 +174,8 @@ const s = StyleSheet.create({
   stopTile: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: color.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.rule,
     padding: 14,
     gap: 4,
   },
@@ -205,10 +205,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: color.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.rule,
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
