@@ -96,7 +96,7 @@ export default function Account() {
 
       <View style={s.footer}>
         <Secondary label="Sign out" icon={LogOut} onPress={signOut} />
-        <T v="mono" c={color.slate} style={{ textAlign: 'center', marginTop: space.x1 }}>தடம்360 · v1.0.0</T>
+        <T v="mono" c={color.slate} style={{ textAlign: 'center', marginTop: space.x1 }}>தடம்360 · v2.0.0</T>
       </View>
     </TabScreen>
   );

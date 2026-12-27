@@ -197,7 +197,7 @@ export default function Me() {
 
       <View style={s.footer}>
         <Secondary label="Sign out" icon={LogOut} onPress={() => (waiting.length ? setLeaving(true) : signOut())} />
-        <T v="mono" c={color.slate} style={{ textAlign: 'center', marginTop: space.x1 }}>தடம்360 · v1.0.0</T>
+        <T v="mono" c={color.slate} style={{ textAlign: 'center', marginTop: space.x1 }}>தடம்360 · v2.0.0</T>
       </View>
 
       <Sheet open={leaving} title="Sign out with unsent updates?" onClose={() => setLeaving(false)}>

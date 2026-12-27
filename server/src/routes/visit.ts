@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SarvamAIClient } from 'sarvamai';
+import { smartChecklist } from '../ai.ts';
 import { fromDevice, iso, istDate, now, shortDate, today } from '../clock.ts';
 import type { Q, Row } from '../db.ts';
 import { CATEGORIES, extractFindings, KINDS, OWNERS } from '../extract.ts';
@@ -28,13 +29,31 @@ const addException = (list: string[], name: string) => (list.includes(name) ? li
 
 export async function buildChecklist(q: Q, v: Row) {
   const o = (await scoredOutlets(q, v.territory)).find((x) => x.id === v.outlet_id)!;
-  const items = checklist({ billing: o.billing, type: o.type, commitments: o.commitments as any, lastBarrier: await lastBarrier(q, o.id, v.id) }, today());
+  const barrier = await lastBarrier(q, o.id, v.id);
+  const recentRows = await q.query(
+    `SELECT n.text FROM visit_notes n JOIN visits vs ON vs.id = n.visit_id
+     WHERE vs.outlet_id = $1 AND vs.id <> $2 AND n.text IS NOT NULL
+     ORDER BY vs.checkin_at DESC LIMIT 3`,
+    [o.id, v.id],
+  );
+  const fmtRs = (paise: number) => `₹${(paise / 100_000).toFixed(1)}L`;
+  const aiItems = await smartChecklist({
+    outletName: o.name,
+    type: o.type,
+    trend: o.billing.trend,
+    latestDisplay: fmtRs(o.billing.latest),
+    averageDisplay: fmtRs(o.billing.average),
+    commitments: (o.commitments as any[]).map((c) => ({ description: c.description, due_date: c.due_date ?? null })),
+    lastBarrier: barrier,
+    recentNotes: recentRows.map((r) => String(r.text).slice(0, 260)),
+  });
+  const items = aiItems ?? checklist({ billing: o.billing, type: o.type, commitments: o.commitments as any, lastBarrier: barrier }, today());
   for (const [i, it] of items.entries()) {
     await q.query(
       `INSERT INTO checklist_items (id, visit_id, position, topic, prompt, why, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT DO NOTHING`,
       [newId('chk'), v.id, i + 1, it.topic, it.prompt, it.why, iso(now())]);
   }
-  await q.query(`UPDATE visits SET checklist_generated_by = 'template' WHERE id = $1`, [v.id]);
+  await q.query(`UPDATE visits SET checklist_generated_by = $2 WHERE id = $1`, [v.id, aiItems ? 'agent' : 'template']);
 }
 
 /** What the owner sees. No billing, dues or scores. */

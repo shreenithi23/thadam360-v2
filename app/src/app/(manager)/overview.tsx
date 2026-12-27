@@ -159,7 +159,8 @@ export default function Overview() {
   const barriers = useApi('/dashboard/barriers');
   const promises = useApi('/dashboard/commitments');
   const review = useApi('/dashboard/anomalies');
-  const all = [team, proof, neglected, barriers, promises, review];
+  const digest = useApi('/dashboard/digest');
+  const all = [team, proof, neglected, barriers, promises, review, digest];
   const error = all.find((x) => x.error)?.error;
   const refresh = () => all.forEach((x) => x.reload());
 
@@ -202,6 +203,10 @@ export default function Overview() {
   if (escalated.length > 0 || out.length > 0) {
     insights.push(`${plural(escalated.length, 'escalated promise')} and ${plural(out.length, 'neglected outlet')} need attention.`);
   }
+
+  const digestHeadlines: string[] = digest.data?.headlines?.length ? digest.data.headlines : insights;
+  const digestActions: string[] = digest.data?.actions ?? [];
+  const isAiDigest = digest.data?.generated_by === 'agent';
 
   return (
     <TabScreen
@@ -286,18 +291,30 @@ export default function Overview() {
         </View>
 
         <View style={s.bentoCol}>
-          {insights.length > 0 && (
+          {digestHeadlines.length > 0 && (
             <View style={s.insightCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <View style={s.sparkBadge}><Icon as={Sparkles} size={15} c={color.brandInk} /></View>
-                <T v="heading" c={color.brandInk}>Key takeaways</T>
+                <T v="heading" c={color.brandInk} style={{ flex: 1 }}>Daily digest</T>
+                {isAiDigest && <Tag label="AI" tone="brand" />}
+                <Pressable accessibilityRole="button" accessibilityLabel="Refresh digest" onPress={digest.reload} style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.5 : 1 })}>
+                  <Icon as={RefreshCw} size={15} c={color.brandDark} />
+                </Pressable>
               </View>
-              {insights.map((line) => (
+              {digestHeadlines.map((line) => (
                 <View key={line} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 }}>
                   <View style={s.bullet} />
                   <T v="smallStrong" c={color.ink} style={{ flex: 1 }}>{line}</T>
                 </View>
               ))}
+              {digestActions.length > 0 && (
+                <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(63,98,18,0.18)', gap: 5 }}>
+                  <T v="monoStrong" c={color.brandDark}>RECOMMENDED ACTIONS</T>
+                  {digestActions.map((act) => (
+                    <T key={act} v="small" c={color.ink}>→ {act}</T>
+                  ))}
+                </View>
+              )}
             </View>
           )}
 

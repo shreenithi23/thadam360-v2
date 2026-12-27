@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { managerDigest } from '../ai.ts';
 import { addDays, daysBetween, iso, istDate, now, today } from '../clock.ts';
 import { JOBS, scheduleReminder } from '../commitments.ts';
 import type { Q } from '../db.ts';
@@ -291,6 +292,61 @@ export function managerRoutes(route: Route) {
     c.status(201);
     return { outlet, token, qr_payload: `fieldiq://o/${token}`, issued_at: at };
   }, { secret: true });
+
+  route('GET', '/dashboard/digest', 'manager', async ({ q, query }) => {
+    const d = isDate(query.date) ? query.date : today();
+    const bdms = await q.query('SELECT id, name, territory FROM bdms WHERE active ORDER BY code');
+    const visits = await q.query(`SELECT v.id, v.bdm_id, v.status, v.qr_result, v.gps_result, v.gps_is_mock, v.exceptions, v.duration_seconds FROM visits v WHERE ${IST} = $1::date`, [d]);
+    const plans = await q.query(`SELECT p.bdm_id, count(s.id) AS planned FROM plans p JOIN plan_stops s ON s.plan_id = p.id AND s.state <> 'removed' WHERE p.plan_date = $1::date GROUP BY p.bdm_id`, [d]);
+    const planMap = new Map(plans.map((p) => [p.bdm_id, Number(p.planned)]));
+    const territories = bdms.map((b) => ({
+      territory: b.territory,
+      planned: planMap.get(b.id) ?? 0,
+      submitted: visits.filter((v) => v.bdm_id === b.id && v.status === 'submitted').length,
+    }));
+    const planned = territories.reduce((s, t) => s + t.planned, 0);
+    const submitted = territories.reduce((s, t) => s + t.submitted, 0);
+    const proven = visits.filter((v) => evidence(v).label === 'corroborated').length;
+
+    const open = (await q.query(`${COMMITMENT_SQL} WHERE c.status IN ('open','in_progress')`)).map(commitmentItem);
+    const overduePromises = open.filter((c) => c.is_overdue).length;
+    const escalatedPromises = open.filter((c) => c.is_escalated).length;
+
+    const cutoff = addDays(d, -30);
+    const neglectedOutlets = (await scoredOutlets(q, null)).filter((o) => o.status !== 'closed' && o.score >= 60 && (!o.last_visit_at || istDate(new Date(o.last_visit_at)) < cutoff)).length;
+
+    const barriers = (await q.query(
+      `SELECT f.category, count(*) AS count FROM findings f JOIN visits v ON v.id = f.visit_id
+       WHERE f.kind = 'barrier' AND f.state = 'confirmed' AND v.status = 'submitted' GROUP BY f.category ORDER BY count DESC LIMIT 5`,
+    )).map((b) => ({ category: String(b.category), count: Number(b.count) }));
+
+    const noteRows = await q.query(
+      `SELECT n.text FROM visit_notes n JOIN visits v ON v.id = n.visit_id
+       WHERE n.text IS NOT NULL ORDER BY v.checkin_at DESC LIMIT 8`,
+    );
+
+    const ai = await managerDigest({
+      date: d, planned, submitted, proven, totalVisits: visits.length,
+      overduePromises, escalatedPromises, neglectedOutlets, barriers, territories,
+      recentNotes: noteRows.map((r) => String(r.text).slice(0, 220)),
+    });
+    if (ai) return ai;
+
+    // Deterministic fallback when ANTHROPIC_API_KEY is not set
+    const headlines: string[] = [];
+    const totalB = barriers.reduce((s, b) => s + b.count, 0);
+    if (barriers[0] && totalB > 0) headlines.push(`${barriers[0].category} drives ${Math.round((barriers[0].count / totalB) * 100)}% of reported ordering barriers.`);
+    const lagging = [...territories].filter((t) => t.planned > 0).sort((a, b) => a.submitted / a.planned - b.submitted / b.planned)[0];
+    if (lagging) headlines.push(`${lagging.territory} is at ${Math.round((lagging.submitted / lagging.planned) * 100)}% route completion (${lagging.submitted}/${lagging.planned}).`);
+    if (escalatedPromises > 0 || neglectedOutlets > 0) headlines.push(`${escalatedPromises} escalated promise${escalatedPromises === 1 ? '' : 's'} and ${neglectedOutlets} neglected outlet${neglectedOutlets === 1 ? '' : 's'} need attention.`);
+    if (!headlines.length) headlines.push(`${submitted} of ${planned} planned visits submitted today with ${proven} corroborated.`);
+
+    const actions: string[] = [];
+    if (escalatedPromises > 0) actions.push('Review escalated promises and confirm new owners or due dates.');
+    if (neglectedOutlets > 0) actions.push('Prioritize high-score neglected outlets in tomorrow’s route plan.');
+    if (barriers[0]) actions.push(`Check distributor supply & follow-ups around ${barriers[0].category} issues.`);
+    return { headlines, actions, generated_by: 'template', model: null };
+  });
 
   route('POST', '/admin/outlets/:id/qr', 'manager', async ({ q, params, actor }) => {
     const [o] = await q.query('SELECT id FROM outlets WHERE id = $1 FOR UPDATE', [params.id]);
