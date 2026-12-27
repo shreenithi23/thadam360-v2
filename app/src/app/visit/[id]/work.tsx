@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, Check, CloudOff, Mic, Minus, RefreshCw, Sparkles, Square, X } from 'lucide-react-native';
+import { ArrowRight, Check, CloudOff, Mic, Minus, RefreshCw, Square, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 import { message, Offline, remember, send, sendOrQueue, uploadAudio, useApi } from '@/lib/api';
@@ -93,12 +93,6 @@ export default function Work() {
       {error && <Notice icon={CloudOff} tone="warning" {...error} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <T v="titleM" style={{ flex: 1 }} accessibilityRole="header">Checklist</T>
-        {list.data?.generated_by === 'agent' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color.brandSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Icon as={Sparkles} size={12} c={color.brandDark} />
-            <T v="monoStrong" c={color.brandDark}>AI</T>
-          </View>
-        )}
         <T v="mono" c={color.slate}>{items.length ? `${items.filter((i) => i.status !== 'pending').length} of ${items.length}` : ''}</T>
       </View>
       {!list.data && (list.error ? <Empty text="The checklist loads when you have signal. You can write your note now." /> : <Loading />)}

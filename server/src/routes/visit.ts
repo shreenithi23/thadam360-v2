@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SarvamAIClient } from 'sarvamai';
-import { smartChecklist } from '../ai.ts';
 import { fromDevice, iso, istDate, now, shortDate, today } from '../clock.ts';
 import type { Q, Row } from '../db.ts';
-import { CATEGORIES, extractFindings, KINDS, OWNERS } from '../extract.ts';
+import { CATEGORIES, KINDS, OWNERS, PROMPT_VERSION, templateFindings } from '../extract.ts';
 import type { Ctx, Route } from '../http.ts';
 import { createCommitment, scheduleReminder } from '../commitments.ts';
 import { checklist, gpsEvidence } from '../rules.ts';
@@ -30,30 +29,13 @@ const addException = (list: string[], name: string) => (list.includes(name) ? li
 export async function buildChecklist(q: Q, v: Row) {
   const o = (await scoredOutlets(q, v.territory)).find((x) => x.id === v.outlet_id)!;
   const barrier = await lastBarrier(q, o.id, v.id);
-  const recentRows = await q.query(
-    `SELECT n.text FROM visit_notes n JOIN visits vs ON vs.id = n.visit_id
-     WHERE vs.outlet_id = $1 AND vs.id <> $2 AND n.text IS NOT NULL
-     ORDER BY vs.checkin_at DESC LIMIT 3`,
-    [o.id, v.id],
-  );
-  const fmtRs = (paise: number) => `₹${(paise / 100_000).toFixed(1)}L`;
-  const aiItems = await smartChecklist({
-    outletName: o.name,
-    type: o.type,
-    trend: o.billing.trend,
-    latestDisplay: fmtRs(o.billing.latest),
-    averageDisplay: fmtRs(o.billing.average),
-    commitments: (o.commitments as any[]).map((c) => ({ description: c.description, due_date: c.due_date ?? null })),
-    lastBarrier: barrier,
-    recentNotes: recentRows.map((r) => String(r.text).slice(0, 260)),
-  });
-  const items = aiItems ?? checklist({ billing: o.billing, type: o.type, commitments: o.commitments as any, lastBarrier: barrier }, today());
+  const items = checklist({ billing: o.billing, type: o.type, commitments: o.commitments as any, lastBarrier: barrier }, today());
   for (const [i, it] of items.entries()) {
     await q.query(
       `INSERT INTO checklist_items (id, visit_id, position, topic, prompt, why, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT DO NOTHING`,
       [newId('chk'), v.id, i + 1, it.topic, it.prompt, it.why, iso(now())]);
   }
-  await q.query(`UPDATE visits SET checklist_generated_by = $2 WHERE id = $1`, [v.id, aiItems ? 'agent' : 'template']);
+  await q.query(`UPDATE visits SET checklist_generated_by = 'template' WHERE id = $1`, [v.id]);
 }
 
 /** What the owner sees. No billing, dues or scores. */
@@ -270,7 +252,7 @@ export function visitRoutes(route: Route) {
   route('POST', '/visits/:id/findings/extract', 'bdm', async (c) => {
     const v = await editable(c), n = await noteOf(c.q, v.id);
     if (!n?.text) throw rule('Write a note first');
-    const r = await extractFindings(n.text, istDate(new Date(v.checkin_at)), { log: (m) => c.req.log.warn(m) });
+    const r = { drafts: templateFindings(n.text, istDate(new Date(v.checkin_at))), generated_by: 'template' as const, model: null, prompt_version: PROMPT_VERSION };
     await c.q.query(`DELETE FROM findings WHERE visit_id = $1 AND state = 'draft'`, [v.id]);
     const [{ base }] = await c.q.query('SELECT COALESCE(max(position), 0) AS base FROM findings WHERE visit_id = $1', [v.id]);
     // A sentence the BDM already ruled on is not drafted again.

@@ -97,7 +97,7 @@ const Answer = z.object({
     owner: z.enum(OWNERS).nullable(), certainty: z.enum(['confirmed', 'tentative']), source_quote: z.string(),
   })),
 });
-const PROMPT_VERSION = 'findings-v2';
+export const PROMPT_VERSION = 'findings-v2';
 const SYSTEM = `You read a field representative's note about a visit to a mobile phone shop in Tamil Nadu. The note may be in Tamil, English or both. List what it says as findings, in short plain English.
 Respond with JSON matching: { "findings": [{ "kind": "barrier"|"distributor_commitment"|"retailer_intent"|"required_action", "category": "stock"|"credit"|"margin"|"competition"|"pricing"|"service"|"other"|null, "text": string, "owner": "bdm"|"distributor"|"retailer"|"other"|null, "certainty": "confirmed"|"tentative", "source_quote": string }] }.
 

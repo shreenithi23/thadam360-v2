@@ -332,7 +332,7 @@ export function managerRoutes(route: Route) {
     });
     if (ai) return ai;
 
-    // Deterministic fallback when ANTHROPIC_API_KEY is not set
+    // Deterministic fallback when GEMINI_API_KEY is not set
     const headlines: string[] = [];
     const totalB = barriers.reduce((s, b) => s + b.count, 0);
     if (barriers[0] && totalB > 0) headlines.push(`${barriers[0].category} drives ${Math.round((barriers[0].count / totalB) * 100)}% of reported ordering barriers.`);
