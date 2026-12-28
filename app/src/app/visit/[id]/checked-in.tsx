@@ -24,15 +24,15 @@ export default function CheckedIn() {
         )}
         <GpsCheckinMap
           shopName={v.outlet.name}
-          result={e.gps_result}
-          distanceM={e.gps_distance_m}
+          result={e.gps_is_mock ? 'fake' : e.gps_result}
+          distanceM={e.gps_is_mock ? null : e.gps_distance_m}
           accuracyM={e.gps_accuracy_m}
         />
         <Verdict e={e} />
         {e.shares_location_with > 0 && e.qr_result !== 'match' && <Notice icon={QrCode} title={`${plural(e.shares_location_with, 'other outlet')} in this building`} text="Only the sticker can prove which one you visited. Tell your manager if it is missing." />}
         {v.exceptions.length > 0 && <Notice icon={Flag} tone="warning" title="Marked for review" text={v.exceptions.map((x: string) => EXCEPTION[x]).join('. ') + '.'} />}
         <More label="Sticker and location details" open={e.label !== 'corroborated'}>
-          <Dial metres={e.gps_distance_m} /><Checks e={e} />
+          <Dial metres={e.gps_is_mock ? null : e.gps_distance_m} /><Checks e={e} />
         </More>
         <T v="small" c={color.slate}>You can have one visit open at a time. If you leave without submitting, it closes after 4 hours.</T>
       </View>)}

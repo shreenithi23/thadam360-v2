@@ -7,12 +7,13 @@ import { color, space, tones } from './theme';
 
 const gpsWords = (e: any): [string, string, boolean] => {
   const at = e.gps_distance_m === null ? '' : e.gps_distance_m < 1000 ? `${e.gps_distance_m} m away` : `${(e.gps_distance_m / 1000).toFixed(1)} km away`, acc = `Accurate to ${Math.round(e.gps_accuracy_m ?? 0)} m`;
+  if (e.gps_is_mock) return ['Fake location', 'The phone said it was not real', false];
   return e.gps_result === 'match' ? [at, acc, true] : e.gps_result === 'weak' ? [at, `Weak signal. ${acc}`, true] : e.gps_result === 'far' ? [at, `Too far. ${acc}`, false]
     : e.gps_result === 'no_gps' ? ['No location', 'Not allowed or not found', false] : ['Can’t compare', 'The shop has no saved location', false];
 };
 export function Verdict({ e }: { e: any }) {
   const [title, text] = e.label === 'corroborated' ? ['Proven', 'The sticker and the location agree.']
-    : e.label === 'partial' ? ['Partly proven', e.qr_result === 'match' ? 'The sticker matches, but the location does not back it up.' : e.shares_location_with > 0 ? 'Location agrees, but other outlets share this building.' : 'Location agrees, but the sticker was not matched.']
+    : e.label === 'partial' ? ['Partly proven', e.qr_result === 'match' ? (e.gps_is_mock ? 'The sticker matches, but the phone gave a fake location.' : 'The sticker matches, but the location does not back it up.') : e.shares_location_with > 0 ? 'Location agrees, but other outlets share this building.' : 'Location agrees, but the sticker was not matched.']
     : ['Self-reported', 'Neither the sticker nor the location backs this up yet.'];
   const dark = e.label === 'corroborated', tone = tones[e.label === 'partial' ? 'warning' : 'danger'];
   return (

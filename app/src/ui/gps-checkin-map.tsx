@@ -6,7 +6,7 @@ import { color, radius } from '@/ui/theme';
 /** Only what the server measured. Nothing here has a default, so the map can't show a reading nobody took. */
 export type GpsCheckinMapProps = {
   shopName: string;
-  result: 'match' | 'weak' | 'far' | 'no_gps' | 'no_outlet_location';
+  result: 'match' | 'weak' | 'far' | 'no_gps' | 'no_outlet_location' | 'fake';
   distanceM: number | null;
   accuracyM: number | null;
   zoneRadiusM?: number;
@@ -279,7 +279,7 @@ const CSS = `
 
 export function GpsCheckinMap({ shopName, result, distanceM, accuracyM, zoneRadiusM = 75 }: GpsCheckinMapProps) {
   const measured = distanceM !== null, inside = measured && (result === 'match' || result === 'weak'), outside = measured && !inside;
-  const status = !measured ? (result === 'no_outlet_location' ? 'SHOP LOCATION NOT SAVED' : 'NO LOCATION')
+  const status = !measured ? (result === 'no_outlet_location' ? 'SHOP LOCATION NOT SAVED' : result === 'fake' ? 'FAKE LOCATION' : 'NO LOCATION')
     : `${result === 'match' ? 'LOCATED' : result === 'weak' ? 'WEAK SIGNAL' : 'TOO FAR'}${accuracyM === null ? '' : ` · ±${Math.round(accuracyM)} M`}`;
   const you = measured ? `YOU · ${far(distanceM)}` : '';
   const statusColor = result === 'match' ? color.green : color.red;

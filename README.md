@@ -18,7 +18,7 @@ The first run installs everything, builds the app and loads the four supplied CS
 | Any other BDM | `BDM001` to `BDM012` | `1234` |
 | Manager | choose "Sign in as a manager" | `manager-demo` |
 
-You are not standing in the shop, so on the scan screen tap **Use the sample sticker**. To test the location check as well, open **Me** and choose **Pretend I'm there**.
+You are not standing in the shop, so on the scan screen tap **Use the sample sticker**. **Pretend I'm there** in **Me** sends the shop's own location marked as fake, so you can see that a fake location is flagged and never counts as proof.
 
 `npm run reset` deletes all visits and loads the supplied files again. Stop the app first; if it is still running, the reset stops with a message and changes nothing.
 
@@ -47,7 +47,7 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 ## What I assumed
 
 - **A sticker per counter.** GPS cannot separate shops that share a wall. A QR sticker on the counter can. A photo of a sticker could be reused, which is why GPS is checked as well.
-- **Evidence has levels.** Sticker and location agree: proven. One of them: partly proven. Neither: self-reported. The app flags visits for review and does not accuse anyone.
+- **Evidence has levels.** Sticker and location agree: proven. One of them: partly proven. Neither: self-reported. A location the phone reports as fake never counts. The app flags visits for review and does not accuse anyone.
 - **A BDM covers the outlets in their territory's town.** Spellings such as Mdu, Cbe and Nellai are merged.
 - **Outlet types.** The four types in the file become three checklists: General Trade, Mobile Specialist, and Premium Reseller with Multi-Yard.
 - **Billing beats the status column.** 24 outlets are marked Inactive but billed ₹3.4 crore between them in July. They stay in the plan, and the manager sees the list. An Inactive outlet with no July billing is treated as closed. Dormant, Hold and blank stay in the plan.

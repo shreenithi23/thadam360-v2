@@ -46,6 +46,7 @@ describe('check-in evidence', () => {
     expect(gpsEvidence(null, shop, DEFAULTS.gps_thresholds).result).toBe('no_gps');
     expect(gpsEvidence({ ...shop, accuracy_m: 5 }, { lat: null, lng: null }, DEFAULTS.gps_thresholds).result).toBe('no_outlet_location');
   });
+  it('never counts a fake location as proof', () => { expect([evidenceLabel('match', 'match', true), evidenceLabel('not_scanned', 'match', true)]).toEqual(['partial', 'self_reported']); });
   it('labels it', () => { expect([evidenceLabel('match', 'weak'), evidenceLabel('mismatch', 'match'), evidenceLabel('not_scanned', 'far')]).toEqual(['corroborated', 'partial', 'self_reported']); });
 });
 

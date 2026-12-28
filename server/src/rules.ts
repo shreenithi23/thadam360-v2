@@ -137,8 +137,9 @@ export function gpsEvidence(
   return { result, distance: Math.round(d) };
 }
 
-export function evidenceLabel(qr: string, gps: string) {
-  const q = qr === 'match', g = gps === 'match' || gps === 'weak';
+/** A location the phone reports as fake proves nothing, however close it is. */
+export function evidenceLabel(qr: string, gps: string, fakeGps = false) {
+  const q = qr === 'match', g = !fakeGps && (gps === 'match' || gps === 'weak');
   return q && g ? 'corroborated' : q || g ? 'partial' : 'self_reported';
 }
 

@@ -185,14 +185,14 @@ export default function Me() {
 
       {demo && (
         <Section title="Sample data" right="demo only">
-          <T style={{ marginBottom: space.x1 }}>The outlets are made up, so your real location is far from them.</T>
+          <T style={{ marginBottom: space.x1 }}>The shops are in Tamil Nadu, so your real location is probably far from them.</T>
           <Choices
             label="Location to use at check-in"
             value={shopGps ? 'shop' : 'real'}
             options={[{ value: 'real', label: 'My real location' }, { value: 'shop', label: 'Pretend I’m there' }]}
             onChange={(v) => setShopGps(v === 'shop')}
           />
-          {shopGps && <T v="small" c={color.slate}>These visits are marked as a fake location, as a real one would be.</T>}
+          {shopGps && <T v="small" c={color.slate}>The app sends the shop’s location and does not ask your browser. It is marked as fake, so these visits are never "Proven".</T>}
         </Section>
       )}
 

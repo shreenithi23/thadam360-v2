@@ -72,7 +72,7 @@ export async function visitFor(q: Q, a: Actor, id: string, opts: { own?: boolean
 
 export const evidence = (v: Row) => ({
   qr_result: v.qr_result, gps_result: v.gps_result, gps_distance_m: v.gps_distance_m, gps_accuracy_m: v.gps_accuracy_m,
-  gps_is_mock: v.gps_is_mock, shares_location_with: v.shares_location_with, label: evidenceLabel(v.qr_result, v.gps_result),
+  gps_is_mock: v.gps_is_mock, shares_location_with: v.shares_location_with, label: evidenceLabel(v.qr_result, v.gps_result, !!v.gps_is_mock),
 });
 export const visitItem = (v: Row) => ({
   id: v.id, status: v.status, outlet: { id: v.outlet_id, name: v.outlet_name, code: v.outlet_code },
