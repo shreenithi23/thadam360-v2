@@ -4,7 +4,7 @@ import type { Ctx, Route } from '../http.ts';
 import { insertStop, isOpenOn, logChange, makePlan, planView, renumber, stopWording } from '../plans.ts';
 import { kmText, metres } from '../rules.ts';
 import { COMMITMENT_SQL, commitmentItem, outletFor, outletItem, scoredOutlet, scoredOutlets, settings } from '../store.ts';
-import { checklist } from '../rules.ts';
+import { checklist, REMARKS, type Remark } from '../rules.ts';
 import { ApiError, date, failed, invalidState, isDate, notFound, num, oneOf, page, rule, rupees, str, validate } from '../util.ts';
 
 const TYPE_NAMES: Record<string, string> = { multi_brand: 'Multi-brand retailer', single_brand: 'Single-brand retailer', large_format: 'Large-format store' };
@@ -16,6 +16,19 @@ export async function lastBarrier(q: Q, outletId: string, beforeVisit?: string) 
   if (!last) return null;
   const [f] = await q.query(`SELECT text FROM findings WHERE visit_id = $1 AND kind = 'barrier' AND state = 'confirmed' ORDER BY position LIMIT 1`, [last.id]);
   return f ? { text: f.text as string, date: istDate(new Date(last.checkin_at)) } : null;
+}
+
+/**
+ * The latest remark in the old visit log that needs an answer. Skipped when a visit in this app came later,
+ * and when the log has a BDM from another territory, because those visits are flagged for review.
+ */
+export async function lastRemark(q: Q, outletId: string): Promise<Remark | null> {
+  const [r] = await q.query(
+    `SELECT l.visited_at, k.kind FROM legacy_visits l JOIN jsonb_each_text($2::jsonb) AS k(kind, said) ON l.notes ILIKE '%' || k.said || '%'
+     WHERE l.outlet_id = $1 AND l.visited_at IS NOT NULL AND NOT 'territory_mismatch' = ANY(l.anomaly_flags)
+       AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.outlet_id = l.outlet_id AND v.status = 'submitted' AND v.checkin_at > l.visited_at)
+     ORDER BY l.visited_at DESC, l.id LIMIT 1`, [outletId, JSON.stringify(REMARKS)]);
+  return r ? { kind: r.kind, date: istDate(new Date(r.visited_at)) } : null;
 }
 
 export function outletRoutes(route: Route) {
@@ -51,7 +64,7 @@ export function outletRoutes(route: Route) {
     const [v] = await q.query(
       `SELECT v.id, v.checkin_at AS at, 'app' AS source, n.text AS summary FROM visits v LEFT JOIN visit_notes n ON n.visit_id = v.id WHERE v.outlet_id = $1
        UNION ALL SELECT id, visited_at, 'legacy', notes FROM legacy_visits WHERE outlet_id = $1 AND visited_at IS NOT NULL ORDER BY at DESC LIMIT 1`, [o.id]);
-    const talk = checklist({ billing: b, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: await lastBarrier(q, o.id) }, today());
+    const talk = checklist({ billing: b, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: await lastBarrier(q, o.id), remark: await lastRemark(q, o.id) }, today());
     const w = stopWording(o);
     return {
       outlet: { ...outletItem(o), profile: `${TYPE_NAMES[o.type]} in ${o.town}` },

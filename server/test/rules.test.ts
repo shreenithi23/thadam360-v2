@@ -56,6 +56,14 @@ it('builds at most five checklist items, late promises first', () => {
   expect(items.map((i) => i.topic)).toEqual(['commitment', 'commitment', 'decline', 'dues', 'order']);
   expect(items[0].prompt).toBe('Follow up: P1');
 });
+it('turns the last visit remark into a question, without asking the same thing twice', () => {
+  const ask = (kind: any, k = [9, 9, 100, 100, 100, 40]) => checklist({ billing: bills(...k), type: 'multi_brand', creditDays: 0, lastBarrier: null, commitments: [], remark: { kind, date: '2026-07-12' } }, FRI);
+  expect(ask('margin').map((i) => i.topic)).toEqual(['decline', 'margin', 'display', 'order']);
+  expect(ask('display').map((i) => i.prompt)).toEqual(['Go through the drop against the earlier average', 'Check that the display has been put right', 'Take the next order']);
+  expect(ask('payment').find((i) => i.topic === 'dues')?.why).toBe('Noted on 12 Jul. The amount owed is not in the data');
+  expect(ask('order').at(-1)?.why).toBe('Said on 12 Jul they would order the next week');
+  expect(ask('order', [9, 9, 100, 0, 0, 0]).at(-1)?.why).toBe('Said on 12 Jul they would order the next week. No billing since');
+});
 it('asks about payment only where the shop buys on credit', () => {
   const topics = (creditDays: number | null, b = bills(9, 9, 100, 100, 100, 40)) => checklist({ billing: b, type: 'multi_brand', creditDays, lastBarrier: null, commitments: [] }, FRI).map((i) => i.topic);
   expect(topics(30)).toEqual(['decline', 'display', 'dues', 'order']);

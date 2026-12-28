@@ -10,7 +10,7 @@ import { createCommitment, scheduleReminder } from '../commitments.ts';
 import { checklist, gpsEvidence } from '../rules.ts';
 import { ackItem, currentAck, findingItem, findingsOf, noteItem, scoredOutlets, settings, visitFor, visitItem, visitRecord } from '../store.ts';
 import { ApiError, audit, bool, date, failed, invalidState, isDate, newId, newToken, notFound, num, oneOf, page, rule, sha256, str, time, validate, type Actor } from '../util.ts';
-import { lastBarrier } from './plan.ts';
+import { lastBarrier, lastRemark } from './plan.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GPS = { lat: num(-90, 90, true), lng: num(-180, 180, true), accuracy_m: num(0, 5000, true), captured_at: time(), is_mock: bool() };
@@ -29,7 +29,7 @@ const addException = (list: string[], name: string) => (list.includes(name) ? li
 export async function buildChecklist(q: Q, v: Row) {
   const o = (await scoredOutlets(q, v.territory)).find((x) => x.id === v.outlet_id)!;
   const barrier = await lastBarrier(q, o.id, v.id);
-  const items = checklist({ billing: o.billing, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: barrier }, today());
+  const items = checklist({ billing: o.billing, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: barrier, remark: await lastRemark(q, o.id) }, today());
   for (const [i, it] of items.entries()) {
     await q.query(
       `INSERT INTO checklist_items (id, visit_id, position, topic, prompt, why, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT DO NOTHING`,

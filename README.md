@@ -51,12 +51,13 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 - **A BDM covers the outlets in their territory's town.** Spellings such as Mdu, Cbe and Nellai are merged.
 - **Outlet types.** The four types in the file become three checklists: General Trade, Mobile Specialist, and Premium Reseller with Multi-Yard.
 - **Every visit ends with money and the next order.** If the checklist is full, older follow-ups drop off before these two do.
+- **Old remarks become questions.** The latest remark that needs an answer ("collection pending", "will order next week", "asked for better margin" or "display not as per norms") is asked about, with its date. 702 of the 797 shops have one. Visits logged by a BDM from another territory are skipped, and a visit made in the app replaces the old remark.
 - **Billing beats the status column.** 24 outlets are marked Inactive but billed ₹3.4 crore between them in July. They stay in the plan, and the manager sees the list. An Inactive outlet with no July billing is treated as closed. Dormant, Hold and blank stay in the plan.
 - **23 shops are in the outlet master twice.** Rows count as one shop only when the name (ignoring capitals, spaces and "- Branch"), town, owner, onboarding date and coordinates all agree. The first code is kept, and billing and visits are added together. The app shows the other code, and the manager sees every merge.
 
 ## What I left out
 
-- **Amounts owed.** The files have credit terms but no outstanding amounts. The checklist asks about payment at shops that buy on credit, shows the credit days, and does not guess a figure. Cash on delivery shops are not asked.
+- **Amounts owed.** The files have credit terms but no outstanding amounts. The checklist asks about payment at shops that buy on credit, shows the credit days, and does not guess a figure. Cash on delivery shops are asked only if their last remark was "collection pending".
 - **A weekly beat.** The plan covers one day.
 - **Taking the order.** The visit records what was agreed. It does not create an order.
 - **Push reminders.** They are logged, not sent.

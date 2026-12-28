@@ -8,6 +8,7 @@ import { offsetFor } from '../src/clock.ts';
 import { openDb, type Db } from '../src/db.ts';
 import { exampleVisits } from '../src/examples.ts';
 import { importCsv, readFiles, SUPPLIED_DIR } from '../src/import-csv.ts';
+import { lastRemark } from '../src/routes/plan.ts';
 
 let db: Db, app: FastifyInstance, stats: any;
 beforeAll(async () => {
@@ -62,6 +63,14 @@ describe('the supplied files', () => {
       rmSync(join(dir, 'outlets.csv'));
       expect(() => readFiles(dir)).toThrow(/No outlets file/);
     } finally { rmSync(dir, { recursive: true }); }
+  });
+  it('finds the last remark that needs an answer, unless the app has a later visit', async () => {
+    expect(await lastRemark(db, 'out_OA0482')).toEqual({ kind: 'display', date: '2026-07-02' });
+    const visited = await db.query(
+      `SELECT DISTINCT v.outlet_id FROM visits v JOIN legacy_visits l ON l.outlet_id = v.outlet_id
+       WHERE v.status = 'submitted' AND l.notes ILIKE ANY(ARRAY['%collection pending%','%will order next week%','%asked for better margin%','%display not as per norms%'])`);
+    expect(visited.length).toBeGreaterThan(0);
+    for (const v of visited) expect(await lastRemark(db, v.outlet_id)).toBeNull();
   });
   it('gives every BDM a plan', async () => {
     const [{ n }] = await db.query('SELECT count(DISTINCT p.bdm_id) AS n FROM plans p JOIN plan_stops s ON s.plan_id = p.id');

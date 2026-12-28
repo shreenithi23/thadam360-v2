@@ -145,8 +145,12 @@ export function evidenceLabel(qr: string, gps: string, fakeGps = false) {
   return q && g ? 'corroborated' : q || g ? 'partial' : 'self_reported';
 }
 
+/** Remarks in the old visit log that leave something to settle on the next visit. */
+export const REMARKS = { payment: 'collection pending', order: 'will order next week', margin: 'asked for better margin', display: 'display not as per norms' } as const;
+export type Remark = { kind: keyof typeof REMARKS; date: string };
+
 export function checklist(o: {
-  billing: Billing; type: string; creditDays: number | null; commitments: OpenCommitment[]; lastBarrier: { text: string; date: string } | null;
+  billing: Billing; type: string; creditDays: number | null; commitments: OpenCommitment[]; lastBarrier: { text: string; date: string } | null; remark?: Remark | null;
 }, today: string) {
   const b = o.billing, month = monthName(b.latest_month);
   const due = o.commitments.filter((c) => c.due_date && c.due_date <= addDays(today, 2)).sort((x, y) => x.due_date!.localeCompare(y.due_date!));
@@ -157,15 +161,22 @@ export function checklist(o: {
   if (b.trend === 'dormant') items.push({ topic: 'reactivation', prompt: 'Ask what changed and who supplies them now', why: b.previous ? `No billing in ${month} after ${rupees(b.previous)} the month before` : `No billing since ${monthName(b.lastBilled!)}` });
   if (b.trend === 'declining') items.push({ topic: 'decline', prompt: 'Go through the drop against the earlier average', why: `${month} ${rupees(b.latest)} against ${rupees(b.average)}` });
   if (b.trend === 'growing') items.push({ topic: 'growth', prompt: 'Ask what is working and whether stock is enough', why: `${month} ${rupees(b.latest)} against ${rupees(b.average)}` });
+  const said = o.remark?.kind, on = o.remark && shortDate(o.remark.date);
+  if (said === 'margin') items.push({ topic: 'margin', prompt: 'Answer their request for a better margin', why: `Asked for on ${on}` });
+  if (said === 'display') items.push({ topic: 'display', prompt: 'Check that the display has been put right', why: `Not as per norms on ${on}` });
   if (o.lastBarrier) items.push({ topic: 'barrier', prompt: `Check progress on: ${o.lastBarrier.text}`, why: `Raised on ${shortDate(o.lastBarrier.date)}` });
-  if (o.type === 'multi_brand') items.push({ topic: 'display', prompt: 'Check display and demo units', why: 'Multi-brand counters compete for display space' });
+  if (o.type === 'multi_brand' && said !== 'display') items.push({ topic: 'display', prompt: 'Check display and demo units', why: 'Multi-brand counters compete for display space' });
   if (o.type === 'single_brand') items.push({ topic: 'stock', prompt: 'Review the stock mix', why: 'Single-brand counter' });
   if (o.type === 'large_format') items.push({ topic: 'stock', prompt: "Agree next month's stock plan", why: 'Large-format store' });
   // Collecting dues and the next order close every visit, so a long list never pushes them out.
   const close: typeof items = [];
-  if (o.creditDays !== 0 && (b.latest > 0 || b.lastBilled)) close.push({ topic: 'dues', prompt: 'Ask about pending payment',
+  if (said === 'payment') close.push({ topic: 'dues', prompt: 'Collect the payment that was pending', why: `Noted on ${on}. The amount owed is not in the data` });
+  else if (o.creditDays !== 0 && (b.latest > 0 || b.lastBilled)) close.push({ topic: 'dues', prompt: 'Ask about pending payment',
     why: o.creditDays ? `Buys on ${o.creditDays} days' credit. The amount owed is not in the data` : 'Credit terms are not recorded' });
-  close.push(b.trend === 'dormant'
+  const billedSince = o.remark && b.six.some((m) => m.month >= o.remark!.date.slice(0, 7) && m.amount_paise > 0);
+  close.push(said === 'order'
+    ? { topic: 'order', prompt: 'Ask about the order they planned', why: `Said on ${on} they would order the next week${billedSince ? '' : '. No billing since'}` }
+    : b.trend === 'dormant'
     ? { topic: 'order', prompt: 'Agree one step to restart orders', why: `Last billed in ${monthName(b.lastBilled!)}` }
     : { topic: 'order', prompt: 'Take the next order', why: b.latest ? `Last month billed ${rupees(b.latest)}` : 'No billing yet' });
   return [...items.slice(0, 5 - close.length), ...close];
