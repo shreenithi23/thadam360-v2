@@ -1,5 +1,6 @@
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { iso, now, setOffsetDays } from './clock.ts';
 import type { Db } from './db.ts';
@@ -10,7 +11,7 @@ import { outletRoutes, planRoutes } from './routes/plan.ts';
 import { publicRoutes, visitRoutes } from './routes/visit.ts';
 import { settings } from './store.ts';
 
-export async function buildApp(db: Db, opts: { managerPassword: string; perToken?: number; perIp?: number; logger?: boolean; trustProxy?: boolean }) {
+export async function buildApp(db: Db, opts: { managerPassword: string; perToken?: number; perIp?: number; logger?: boolean; trustProxy?: boolean; webDir?: string }) {
   const [demo] = await db.query(`SELECT value FROM config WHERE key = 'demo'`);
   const isDemo = !!demo?.value.on;
   setOffsetDays(isDemo ? demo.value.offset_days : 0);
@@ -26,7 +27,8 @@ export async function buildApp(db: Db, opts: { managerPassword: string; perToken
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
     try { done(null, body ? JSON.parse(body as string) : {}); } catch { done(Object.assign(new Error('bad json'), { statusCode: 400 }), undefined); }
   });
-  setupErrors(app);
+  if (opts.webDir) await app.register(fastifyStatic, { root: opts.webDir });
+  setupErrors(app, !!opts.webDir);
 
   app.get('/health', async () => ({ status: 'ok', time: iso(now()), as_of_date: (await settings(db)).as_of_date, demo: isDemo }));
   app.get('/a/:token', async (_req, reply) => reply.type('text/html').header('Cache-Control', 'no-store').send(ownerPage));

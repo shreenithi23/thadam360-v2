@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarPlus, QrCode, ScanLine, Store } from 'lucide-react-native';
+import { CalendarPlus, Layers, QrCode, ScanLine, Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
@@ -42,6 +42,8 @@ export default function Brief() {
         </View>
       </View>
       {o.status !== 'active' && <Notice icon={Store} tone="warning" title={o.status === 'closed' ? 'This shop is closed' : `Unavailable until ${dayMonth(o.unavailable_until)}`} />}
+      {o.also_listed_as?.length > 0 && <Notice icon={Layers} title={`Also on the books as ${o.also_listed_as.map((x: any) => x.code).join(', ')}`} text="Same name, owner and onboarding date, so billing and visits are added together here." />}
+      {o.overruled_status && <Notice icon={Store} title={`Marked ${o.overruled_status}, but still buying`} text="The outlet list is out of date. This shop stays in the plan." />}
       {o.shares_location_with > 0 && <Notice icon={QrCode} title={`Shares a building with ${plural(o.shares_location_with, 'outlet')}`} text="GPS cannot tell them apart here, so scan this counter’s sticker." />}
 
       <Section title="Talk about">

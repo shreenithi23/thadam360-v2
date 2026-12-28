@@ -43,7 +43,7 @@ export default function Outlets() {
   const items = useMemo(() => {
     return allItems.filter((o) => {
       if (trend && o.trend !== trend) return false;
-      if (q && !`${o.name ?? ''} ${o.code ?? ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${o.name ?? ''} ${o.code ?? ''} ${(o.also_listed_as ?? []).map((x: any) => x.code).join(' ')}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [allItems, trend, q]);

@@ -8,10 +8,11 @@
   },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/index.js && cp src/schema.sql dist/schema.sql",
+    "prestart": "npm run build",
     "start": "node --env-file-if-exists=../.env dist/index.js",
     "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
-    "reset": "tsx src/reset.ts",
-    "import": "tsx src/import-csv.ts",
+    "reset": "tsx --env-file-if-exists=../.env src/load.ts",
+    "import": "tsx --env-file-if-exists=../.env src/load.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -20,6 +21,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
     "esbuild": "^0.28.2",
     "fastify": "^5.12.10",
     "pg": "^8.23.1",

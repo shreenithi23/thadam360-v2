@@ -29,7 +29,8 @@ export function outletRoutes(route: Route) {
     const text = String(query.q ?? '').trim().toLowerCase();
     const all = (await scoredOutlets(q, actor.bdm?.territory ?? null)).filter((o) =>
       o.score >= s && (!query.trend || o.billing.trend === query.trend) && (!query.status || o.status === query.status)
-      && (!text || o.name.toLowerCase().includes(text) || o.code.toLowerCase().includes(text)));
+      && (!text || o.name.toLowerCase().includes(text) || o.code.toLowerCase().includes(text)
+        || o.also_listed_as.some((x: any) => `${x.code} ${x.name}`.toLowerCase().includes(text))));
     const p = page(query)(all);
     return { ...p, items: p.items.map(outletItem), total: all.length };
   });

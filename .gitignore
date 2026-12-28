@@ -3,6 +3,7 @@ server/data/
 server/dist/
 app/.expo/
 app/dist/
+.web/
 app/android/
 app/ios/
 .env

@@ -13,6 +13,8 @@ import { useTheme } from '@/ui/theme-context';
 const REVIEW: Record<string, string> = {
   territory_mismatch: 'Outside own territory',
   shared_location: 'Shared location',
+  status_conflict: 'Marked inactive, still billing',
+  merged_outlet: 'Listed twice, counted once',
   incomplete_record: 'Incomplete record',
 };
 

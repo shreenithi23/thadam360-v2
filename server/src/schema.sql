@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS outlets (
   shares_location_with integer NOT NULL DEFAULT 0, assigned_bdm_id text REFERENCES bdms(id),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed','unavailable_until')),
   unavailable_until date, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+-- Other rows of the outlet master that are this same shop: [{"code","name"}]. Their billing and visits are counted here.
+ALTER TABLE outlets ADD COLUMN IF NOT EXISTS also_listed_as jsonb NOT NULL DEFAULT '[]';
+-- What the outlet master said, kept only when billing overruled it.
+ALTER TABLE outlets ADD COLUMN IF NOT EXISTS overruled_status text;
 CREATE INDEX IF NOT EXISTS outlets_territory ON outlets(territory);
 
 CREATE TABLE IF NOT EXISTS outlet_qr_tokens (
