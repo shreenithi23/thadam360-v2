@@ -1,7 +1,7 @@
 import { iso, now, today } from './clock.ts';
 import type { Q, Row } from './db.ts';
-import { buildPlan, metres, wording } from './rules.ts';
-import { scoredOutlets, settings, type ScoredOutlet } from './store.ts';
+import { buildPlan, metres, splitShops, wording } from './rules.ts';
+import { ownedBy, scoredOutlets, settings, type ScoredOutlet } from './store.ts';
 import { audit, newId, type Actor } from './util.ts';
 
 export const isOpenOn = (o: Row, date: string) =>
@@ -19,9 +19,32 @@ export async function insertStop(q: Q, planId: string, o: ScoredOutlet, s: { pos
   return id;
 }
 
+/** Gives every outlet in a city to one of its BDMs. Returns how many open outlets each has. */
+export async function shareOutlets(q: Q, territory: string) {
+  const bdms = await q.query('SELECT id, name FROM bdms WHERE territory = $1 AND active ORDER BY code', [territory]);
+  if (!bdms.length) return [];
+  const shops = await q.query('SELECT id, lat, lng, status, assigned_bdm_id FROM outlets WHERE territory = $1 ORDER BY id FOR UPDATE', [territory]);
+  const to = splitShops(shops.map((o) => ({ id: o.id, lat: o.lat, lng: o.lng, open: o.status !== 'closed', owner: o.assigned_bdm_id })), bdms.map((b) => b.id));
+  for (const o of shops) if (to.get(o.id) !== o.assigned_bdm_id) await q.query('UPDATE outlets SET assigned_bdm_id = $2, updated_at = $3 WHERE id = $1', [o.id, to.get(o.id), iso(now())]);
+  return bdms.map((b) => ({ id: b.id, name: b.name, outlets: shops.filter((o) => o.status !== 'closed' && to.get(o.id) === b.id).length }));
+}
+
+/** The BDM for a new outlet: whoever has the nearest one, or the fewest when that is not known. */
+export async function bdmForOutlet(q: Q, territory: string, at: { lat: number; lng: number } | null): Promise<string | null> {
+  const bdms = await q.query(
+    `SELECT b.id, count(o.id) AS n FROM bdms b LEFT JOIN outlets o ON o.assigned_bdm_id = b.id AND o.status <> 'closed'
+     WHERE b.territory = $1 AND b.active GROUP BY b.id, b.code ORDER BY n, b.code`, [territory]);
+  const near = at ? (await q.query('SELECT lat, lng, assigned_bdm_id FROM outlets WHERE territory = $1 AND lat IS NOT NULL AND assigned_bdm_id = ANY($2)', [territory, bdms.map((b) => b.id)]))
+    .sort((a, b) => metres(at, a as any) - metres(at, b as any)) : [];
+  return near[0]?.assigned_bdm_id ?? bdms[0]?.id ?? null;
+}
+
 export async function makePlan(q: Q, bdm: Row, date: string) {
   const s = await settings(q);
-  const outlets = (await scoredOutlets(q, bdm.territory, s)).filter((o) => isOpenOn(o, date));
+  // After a city is split, today's plan of the BDM who had an outlet before may still hold it. It is not planned twice.
+  const theirs = new Set((await q.query(
+    `SELECT s.outlet_id FROM plan_stops s JOIN plans p ON p.id = s.plan_id WHERE p.plan_date = $1 AND p.bdm_id <> $2 AND s.state IN ('pending','visited')`, [date, bdm.id])).map((r) => r.outlet_id));
+  const outlets = (await scoredOutlets(q, bdm.territory, s)).filter((o) => ownedBy(bdm.id)(o) && !theirs.has(o.id) && isOpenOn(o, date));
   const plan = buildPlan(outlets.map((o) => ({ id: o.id, name: o.name, lat: o.lat, lng: o.lng, score: o.score, overdue: !!lateOne(o) })), s.plan_settings);
   const id = newId('pln'), at = iso(now());
   const made = await q.query(

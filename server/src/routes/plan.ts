@@ -3,7 +3,7 @@ import type { Q, Row } from '../db.ts';
 import type { Ctx, Route } from '../http.ts';
 import { insertStop, isOpenOn, logChange, makePlan, planView, renumber, stopWording } from '../plans.ts';
 import { kmText, metres } from '../rules.ts';
-import { COMMITMENT_SQL, commitmentItem, outletFor, outletItem, scoredOutlet, scoredOutlets, settings } from '../store.ts';
+import { COMMITMENT_SQL, commitmentItem, outletFor, outletItem, ownedBy, scoredOutlet, scoredOutlets, settings } from '../store.ts';
 import { checklist, REMARKS, type Remark } from '../rules.ts';
 import { ApiError, date, failed, invalidState, isDate, notFound, num, oneOf, page, rule, rupees, str, validate } from '../util.ts';
 
@@ -41,7 +41,7 @@ export function outletRoutes(route: Route) {
     if (errors.length) failed(errors);
     const text = String(query.q ?? '').trim().toLowerCase();
     const all = (await scoredOutlets(q, actor.bdm?.territory ?? null)).filter((o) =>
-      o.score >= s && (!query.trend || o.billing.trend === query.trend) && (!query.status || o.status === query.status)
+      (actor.role !== 'bdm' || ownedBy(actor.id)(o)) && o.score >= s && (!query.trend || o.billing.trend === query.trend) && (!query.status || o.status === query.status)
       && (!text || o.name.toLowerCase().includes(text) || o.code.toLowerCase().includes(text)
         || o.also_listed_as.some((x: any) => `${x.code} ${x.name}`.toLowerCase().includes(text))));
     const p = page(query)(all);
@@ -195,12 +195,12 @@ export function planRoutes(route: Route) {
     const words = { closed: 'Shop closed', owner_away: 'Owner away', refused: 'Owner refused', other: 'Other' }[body.reason_code as 'closed'];
     await logChange(q, actor, p.id, 'mark_unavailable', { stop_id: s.id, before: brief(s), after: { ...brief(s), state: 'unavailable' }, reason: body.note ? `${words}: ${body.note}` : words });
     await touched(q, p.id);
-    return { stop: { id: s.id, state: 'unavailable' }, ...(await alternatives(q, actor.bdm.territory, p, s)) };
+    return { stop: { id: s.id, state: 'unavailable' }, ...(await alternatives(q, actor.bdm, p, s)) };
   });
 
   route('GET', '/plans/:id/stops/:stop/alternatives', 'bdm', async (c) => {
     const p = await planFor(c), s = await stopFor(c, p.id);
-    return alternatives(c.q, c.actor.bdm.territory, p, s);
+    return alternatives(c.q, c.actor.bdm, p, s);
   });
 
   route('POST', '/plans/:id/stops/:stop/replace', 'bdm', async (c) => {
@@ -224,18 +224,18 @@ export function planRoutes(route: Route) {
   });
 }
 
-async function alternatives(q: Q, territory: string, plan: Row, stop: Row) {
+async function alternatives(q: Q, bdm: Row, plan: Row, stop: Row) {
   const { min_score } = (await settings(q)).plan_settings;
   if (stop.lat == null) return { alternatives: [], tradeoff: `${stop.name} has no known location, so nearby outlets can’t be found.` };
   const inPlan = new Set((await live(q, plan.id)).map((s) => s.outlet_id));
-  const fit = (await scoredOutlets(q, territory))
-    .filter((o) => !inPlan.has(o.id) && isOpenOn(o, plan.plan_date) && o.lat != null && o.score >= min_score)
+  const fit = (await scoredOutlets(q, bdm.territory))
+    .filter((o) => ownedBy(bdm.id)(o) && !inPlan.has(o.id) && isOpenOn(o, plan.plan_date) && o.lat != null && o.score >= min_score)
     .map((o) => ({ o, d: Math.round(metres(stop as any, o as any)) })).sort((a, b) => a.d - b.d || b.o.score - a.o.score);
   const near = fit.filter((x) => x.d <= 3000).slice(0, 3);
   return {
     alternatives: near.map(({ o, d }) => ({ outlet: { id: o.id, name: o.name }, score: o.score, distance_m: d, why: `${stopWording(o).reason}, ${d < 15 ? 'same building' : kmText(d) + ' away'}` })),
     tradeoff: near.length ? null : fit.length
       ? `No outlet within 3 km scores ${min_score} or more. Nearest that does: ${fit[0].o.name}, ${kmText(fit[0].d)}, score ${fit[0].o.score}.`
-      : `No other outlet in ${territory} scores ${min_score} or more.`,
+      : `No other outlet of yours in ${bdm.territory} scores ${min_score} or more.`,
   };
 }

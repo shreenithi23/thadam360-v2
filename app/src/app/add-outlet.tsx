@@ -42,11 +42,6 @@ export default function AddOutlet() {
     return Array.from(set).sort().map((t) => ({ value: t, label: t }));
   }, [bdms, outlets]);
 
-  const bdmChoices = useMemo(() => [
-    { value: '', label: 'Unassigned' },
-    ...bdms.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
-  ], [bdms]);
-
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [type, setType] = useState('multi_brand');
@@ -61,13 +56,22 @@ export default function AddOutlet() {
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<any>(null);
 
+  const bdmChoices = useMemo(() => {
+    const key = territory.trim().toLowerCase();
+    return [
+      { value: '', label: 'Nearest BDM' },
+      ...bdms.filter((b) => String(b.territory).trim().toLowerCase() === key).map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
+    ];
+  }, [bdms, territory]);
+
   const ready = code.trim().length >= 2 && name.trim().length >= 2 && town.trim().length >= 2 && territory.trim().length >= 2;
 
   function applyTerritory(val: string) {
     setTerritory(val);
     const key = val.trim().toLowerCase();
-    const match = bdms.find((b) => String(b.territory).trim().toLowerCase() === key);
-    if (match) setAssignedId(match.id);
+    // With two or more BDMs in the city, the server gives the shop to whoever has the nearest one.
+    const team = bdms.filter((b) => String(b.territory).trim().toLowerCase() === key);
+    setAssignedId(team.length === 1 ? team[0].id : '');
   }
 
   async function useCurrentLocation() {
@@ -151,7 +155,7 @@ export default function AddOutlet() {
         <Field label="Territory" value={territory} onChangeText={applyTerritory} placeholder="e.g. Madurai" maxLength={80} />
         <Field label="Town / locality" value={town} onChangeText={setTown} placeholder="e.g. Anna Nagar, Simmakkal" maxLength={80} hint="Specific area or town inside the territory." />
         {bdms.length > 0 && (
-          <Choices label="Assigned BDM (auto-selected by territory)" value={assignedId} options={bdmChoices} onChange={setAssignedId} />
+          <Choices label="Assigned BDM" value={assignedId} options={bdmChoices} onChange={setAssignedId} />
         )}
       </Section>
 

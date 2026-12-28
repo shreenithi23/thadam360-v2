@@ -48,7 +48,8 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 
 - **A sticker per counter.** GPS cannot separate shops that share a wall. A QR sticker on the counter can. A photo of a sticker could be reused, which is why GPS is checked as well.
 - **Evidence has levels.** Sticker and location agree: proven. One of them: partly proven. Neither: self-reported. A location the phone reports as fake never counts. The app flags visits for review and does not accuse anyone.
-- **A BDM covers the outlets in their territory's town.** Spellings such as Mdu, Cbe and Nellai are merged.
+- **A BDM covers the outlets in their territory's town.** Spellings such as Mdu, Cbe and Nellai are merged. The files have one BDM per town.
+- **Two or more BDMs in a town split it by area.** When the manager adds a BDM to a town that has one, each gets a compact area with about the same number of open shops, and shops in one building stay together. Each BDM's plan, outlet list and promises then cover only their own shops. A colleague can still check in to a shop in the same town, for example to cover for someone.
 - **Outlet types.** The four types in the file become three checklists: General Trade, Mobile Specialist, and Premium Reseller with Multi-Yard.
 - **Every visit ends with money and the next order.** If the checklist is full, older follow-ups drop off before these two do.
 - **Old remarks become questions.** The latest remark that needs an answer ("collection pending", "will order next week", "asked for better margin" or "display not as per norms") is asked about, with its date. 702 of the 797 shops have one. Visits logged by a BDM from another territory are skipped, and a visit made in the app replaces the old remark.
@@ -77,6 +78,7 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 3. Check the drafted findings against real Tamil notes from BDMs.
 4. Detect weekly visits that never lead to billing.
 5. Plan a week, not a day.
+6. Let the manager move a single shop to another BDM, and share a town by sales as well as by shop count.
 
 ## How it is built
 

@@ -102,13 +102,17 @@ function ProofDonut({ proven, single, weak }: { proven: number; single: number; 
 /** Route completion by territory. One row each, so twelve names stay readable. */
 function TerritoryBars({ items }: { items: any[] }) {
   if (!items.length) return <Empty text="No territory data yet." />;
+  const rows = [...new Set(items.map((r) => r.bdm.territory as string))].map((name) => {
+    const team = items.filter((r) => r.bdm.territory === name);
+    return { name: team.length > 1 ? `${name} (${team.length})` : name, planned: team.reduce((n, r) => n + r.planned, 0), submitted: team.reduce((n, r) => n + r.submitted, 0) };
+  });
   return (
     <View style={{ gap: 8 }}>
-      {items.map((r) => {
+      {rows.map((r) => {
         const pct = r.planned ? Math.round((r.submitted / r.planned) * 100) : 0;
         return (
-          <View key={r.bdm.id} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T v="small" numberOfLines={1} style={{ width: 88 }}>{r.bdm.territory}</T>
+          <View key={r.name} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <T v="small" numberOfLines={1} style={{ width: 88 }}>{r.name}</T>
             <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: color.subtle, overflow: 'hidden' }}>
               <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: pct >= 70 ? color.brand : '#F59E0B' }} />
             </View>

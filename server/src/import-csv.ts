@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { iso, istInstant, offsetFor, setOffsetDays } from './clock.ts';
 import type { Db } from './db.ts';
-import { makePlan } from './plans.ts';
+import { makePlan, shareOutlets } from './plans.ts';
 import { DEFAULTS, metres } from './rules.ts';
 import { demoToken } from './seed.ts';
 import { hashPin, newId, sha256 } from './util.ts';
@@ -58,7 +58,7 @@ const TOWN_ALIASES: Record<string, string> = {
   vellore: 'Vellore',
 };
 
-function normTown(raw: string): string {
+export function normTown(raw: string): string {
   const key = raw.trim().toLowerCase();
   return TOWN_ALIASES[key] ?? (raw.trim() ? raw.trim()[0].toUpperCase() + raw.trim().slice(1).toLowerCase() : 'Unknown');
 }
@@ -250,6 +250,9 @@ export async function importCsv(db: Db, dir = SUPPLIED_DIR, asOfDate = SUPPLIED_
       }
       stats.outlets++;
     }
+
+    // A town with more than one BDM is split between them.
+    for (const t of new Set(bdmList.map((b) => b.territory))) if (bdmList.filter((b) => b.territory === t).length > 1) await shareOutlets(q, t);
 
     // Flag outlets sharing location (<= 15m) within the same territory
     for (const placed of placedByTerritory.values()) {

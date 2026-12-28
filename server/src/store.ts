@@ -53,6 +53,8 @@ export async function scoredOutlet(q: Q, a: Actor, id: string) {
   const o = await outletFor(q, a, id);
   return (await scoredOutlets(q, o.territory)).find((x) => x.id === id)!;
 }
+/** The BDM's own outlets. One that nobody owns is shown to every BDM in its city, so it is never lost. */
+export const ownedBy = (bdmId: string) => (o: Row) => o.assigned_bdm_id === null || o.assigned_bdm_id === bdmId;
 export const outletItem = (o: ScoredOutlet) => ({
   id: o.id, code: o.code, name: o.name, type: o.type, town: o.town, territory: o.territory, lat: o.lat, lng: o.lng, status: o.status,
   unavailable_until: o.unavailable_until, score: o.score, trend: o.billing.trend, change_pct: o.billing.change_pct, average_pct: o.billing.average_pct, credit_days: o.credit_days,
@@ -94,7 +96,7 @@ export const ackItem = (k: Row) => ({
 export const currentAck = async (q: Q, visitId: string) =>
   (await q.query('SELECT * FROM acknowledgments WHERE visit_id = $1 ORDER BY created_at DESC, id LIMIT 1', [visitId]))[0] ?? null;
 
-export const COMMITMENT_SQL = `SELECT c.*, o.name AS outlet_name, o.territory, v.bdm_id AS visit_bdm_id
+export const COMMITMENT_SQL = `SELECT c.*, o.name AS outlet_name, o.territory, o.assigned_bdm_id, v.bdm_id AS visit_bdm_id
   FROM commitments c JOIN outlets o ON o.id = c.outlet_id LEFT JOIN visits v ON v.id = c.visit_id`;
 export const commitmentItem = (c: Row) => ({
   id: c.id, outlet: { id: c.outlet_id, name: c.outlet_name }, visit_id: c.visit_id, description: c.description,
@@ -102,7 +104,8 @@ export const commitmentItem = (c: Row) => ({
   is_overdue: c.is_overdue, is_escalated: c.is_escalated, reschedule_count: c.reschedule_count,
   needs_due_date: c.due_date === null && ['open', 'in_progress'].includes(c.status), version: c.version,
 });
-export const seesCommitment = (a: Actor, c: Row) => a.role !== 'bdm' || c.territory === a.bdm.territory || c.visit_bdm_id === a.id;
+/** A promise is seen by the BDM who has the outlet now and by the one who made it. */
+export const seesCommitment = (a: Actor, c: Row) => a.role !== 'bdm' || (c.territory === a.bdm.territory && ownedBy(a.id)(c)) || c.visit_bdm_id === a.id;
 
 export async function visitRecord(q: Q, v: Row) {
   const items = await q.query('SELECT id, position, topic, prompt, why, status, note FROM checklist_items WHERE visit_id = $1 ORDER BY position', [v.id]);

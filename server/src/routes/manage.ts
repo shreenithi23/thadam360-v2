@@ -4,6 +4,8 @@ import { addDays, daysBetween, isDemoClock, iso, istDate, monthName, now, today 
 import { JOBS, scheduleReminder } from '../commitments.ts';
 import type { Q } from '../db.ts';
 import { Limiter, tooMany, type Ctx, type Route } from '../http.ts';
+import { normTown } from '../import-csv.ts';
+import { bdmForOutlet, shareOutlets } from '../plans.ts';
 import { metres } from '../rules.ts';
 import { COMMITMENT_SQL, commitmentItem, evidence, scoredOutlets, seesCommitment, settings } from '../store.ts';
 import { ApiError, audit, date, failed, hashPin, invalidState, isDate, newId, newToken, notFound, oneOf, page, pinMatches, rule, rupees, sha256, str, validate } from '../util.ts';
@@ -235,8 +237,15 @@ export function managerRoutes(route: Route) {
     return { items: await history(q, query.entity_type, query.entity_id) };
   });
 
+  /** The spelling already in use, so "mdu" and "madurai" join Madurai instead of starting a new city. */
+  const townName = async (q: Q, raw: string) => {
+    const [known] = await q.query('SELECT territory FROM (SELECT territory FROM outlets UNION SELECT territory FROM bdms) t WHERE lower(territory) IN (lower($1), lower($2)) LIMIT 1', [raw.trim(), normTown(raw)]);
+    return (known?.territory as string) ?? raw.trim();
+  };
+
   route('GET', '/admin/bdms', 'manager', async ({ q }) => {
-    const items = await q.query('SELECT id, code, name, territory, active, created_at FROM bdms ORDER BY code');
+    const items = await q.query(`SELECT b.id, b.code, b.name, b.territory, b.active, b.created_at,
+      (SELECT count(*) FROM outlets o WHERE o.assigned_bdm_id = b.id AND o.status <> 'closed') AS outlets FROM bdms b ORDER BY b.code`);
     return { items };
   });
 
@@ -252,14 +261,15 @@ export function managerRoutes(route: Route) {
     const [exists] = await q.query('SELECT 1 FROM bdms WHERE code = $1', [code]);
     if (exists) throw new ApiError(409, 'duplicate', `BDM code ${code} already exists`);
     const id = newId('bdm'), at = iso(now());
-    const name = body.name.trim(), territory = body.territory.trim();
+    const name = body.name.trim(), territory = await townName(q, body.territory);
     const [bdm] = await q.query(
       'INSERT INTO bdms (id, code, name, territory, pin_hash, active, created_at) VALUES ($1,$2,$3,$4,$5,true,$6) RETURNING id, code, name, territory, active, created_at',
       [id, code, name, territory, hashPin(body.pin), at],
     );
-    await audit(q, actor, 'bdm', id, 'create', { new: { code, name, territory } });
+    const share = await shareOutlets(q, territory);
+    await audit(q, actor, 'bdm', id, 'create', { new: { code, name, territory, share } });
     c.status(201);
-    return { bdm };
+    return { bdm, share };
   }, { secret: true });
 
   route('POST', '/admin/outlets', 'manager', async (c) => {
@@ -282,11 +292,13 @@ export function managerRoutes(route: Route) {
     const [exists] = await q.query('SELECT 1 FROM outlets WHERE code = $1', [code]);
     if (exists) throw new ApiError(409, 'duplicate', `Outlet code ${code} already exists`);
 
-    const assignedId = body.assigned_bdm_id?.trim() || null;
+    const territory = await townName(q, body.territory);
+    let assignedId = body.assigned_bdm_id?.trim() || null;
     if (assignedId) {
-      const [b] = await q.query('SELECT 1 FROM bdms WHERE id = $1', [assignedId]);
+      const [b] = await q.query('SELECT territory FROM bdms WHERE id = $1', [assignedId]);
       if (!b) throw notFound('BDM');
-    }
+      if (b.territory !== territory) failed([{ field: 'assigned_bdm_id', rule: 'territory', message: `covers ${b.territory}, not ${territory}` }]);
+    } else assignedId = await bdmForOutlet(q, territory, lat !== null && lng !== null ? { lat, lng } : null);
 
     let shares = 0;
     if (lat !== null && lng !== null) {
@@ -295,7 +307,7 @@ export function managerRoutes(route: Route) {
     }
 
     const id = newId('out'), at = iso(now());
-    const name = body.name.trim(), town = body.town.trim(), territory = body.territory.trim();
+    const name = body.name.trim(), town = body.town.trim();
     const [outlet] = await q.query(
       `INSERT INTO outlets (id, code, name, type, town, territory, lat, lng, shares_location_with, assigned_bdm_id, status, created_at, updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'active',$11,$11)
@@ -318,11 +330,14 @@ export function managerRoutes(route: Route) {
     const visits = await q.query(`SELECT v.id, v.bdm_id, v.status, v.qr_result, v.gps_result, v.gps_is_mock, v.exceptions, v.duration_seconds FROM visits v WHERE ${IST} = $1::date`, [d]);
     const plans = await q.query(`SELECT p.bdm_id, count(s.id) AS planned FROM plans p JOIN plan_stops s ON s.plan_id = p.id AND s.state <> 'removed' WHERE p.plan_date = $1::date GROUP BY p.bdm_id`, [d]);
     const planMap = new Map(plans.map((p) => [p.bdm_id, Number(p.planned)]));
-    const territories = bdms.map((b) => ({
-      territory: b.territory,
-      planned: planMap.get(b.id) ?? 0,
-      submitted: visits.filter((v) => v.bdm_id === b.id && v.status === 'submitted').length,
-    }));
+    const territories = [...new Set(bdms.map((b) => b.territory as string))].map((territory) => {
+      const team = bdms.filter((b) => b.territory === territory).map((b) => b.id);
+      return {
+        territory,
+        planned: team.reduce((n, id) => n + (planMap.get(id) ?? 0), 0),
+        submitted: visits.filter((v) => team.includes(v.bdm_id) && v.status === 'submitted').length,
+      };
+    });
     const planned = territories.reduce((s, t) => s + t.planned, 0);
     const submitted = territories.reduce((s, t) => s + t.submitted, 0);
     const proven = visits.filter((v) => evidence(v).label === 'corroborated').length;

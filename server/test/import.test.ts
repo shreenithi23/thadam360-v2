@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { offsetFor } from '../src/clock.ts';
+import { offsetFor, setOffsetDays } from '../src/clock.ts';
 import { openDb, type Db } from '../src/db.ts';
 import { exampleVisits } from '../src/examples.ts';
 import { importCsv, readFiles, SUPPLIED_DIR } from '../src/import-csv.ts';
@@ -86,5 +86,44 @@ describe('the supplied files', () => {
     expect(proof.items).toHaveLength(6);
     for (const v of proof.items) expect(v.outlet).toMatchObject({ territory: expect.any(String), lat: expect.any(Number), lng: expect.any(Number) });
     expect((await get('/dashboard/evidence?date=2026-08-03')).items).toHaveLength(0);
+  });
+  it('splits a city when a second and a third BDM join it', async () => {
+    const as = (token: string) => async (method: string, u: string, payload?: any) => {
+      const r = await app.inject({ method: method as any, url: '/api/v1' + u, headers: { authorization: `Bearer ${token}` }, ...(payload && { payload }) });
+      return { status: r.statusCode, body: r.json() };
+    };
+    const signIn = async (code: string, pin: string) => as((await app.inject({ method: 'POST', url: '/api/v1/auth/bdm/login', payload: { bdm_code: code, pin } })).json().token);
+    const boss = as((await app.inject({ method: 'POST', url: '/api/v1/auth/manager/login', payload: { password: 'x-manager' } })).json().token);
+    await db.query(`UPDATE config SET value = jsonb_set(value, '{offset_days}', $1::text::jsonb) WHERE key = 'demo'`, [String(offsetFor('2026-07-31'))]);
+    setOffsetDays(offsetFor('2026-07-31'));
+    const prakash = await signIn('BDM002', '1234');
+    const names = async (who: typeof prakash) => (await who('GET', '/outlets?limit=100')).body.items.map((o: any) => o.id) as string[];
+    const all = await names(prakash);
+    const [{ id: promise }] = await db.query(`INSERT INTO commitments (id, outlet_id, description, responsible_type, status, created_at, updated_at) VALUES ('com_split', $1, 'Send a demo unit', 'bdm', 'open', now(), now()) RETURNING id`, [all[0]]);
+
+    const made = await boss('POST', '/admin/bdms', { code: 'BDM013', name: 'Second M', territory: 'mdu', pin: '4321' });
+    expect([made.status, made.body.bdm.territory, made.body.share.length]).toEqual([201, 'Madurai', 2]);
+    expect(Math.abs(made.body.share[0].outlets - made.body.share[1].outlets)).toBeLessThanOrEqual(2);
+    const second = await signIn('BDM013', '4321');
+    const a = await names(prakash), b = await names(second);
+    expect(a.filter((id) => b.includes(id))).toEqual([]);
+    expect([...a, ...b].sort()).toEqual([...all].sort());
+    const seen = await Promise.all([prakash, second].map(async (who) => (await who('GET', `/commitments/${promise}`)).status));
+    expect(seen).toEqual(a.includes(all[0]) ? [200, 404] : [404, 200]);
+
+    // Prakash's plan for today was made before the split, so nothing in it may be planned again.
+    const stops = async (who: typeof prakash) => (await who('POST', '/plans', { plan_date: '2026-07-31' })).body.stops.map((s: any) => s.outlet.id) as string[];
+    const p1 = await stops(prakash), p2 = await stops(second);
+    expect(p1.length).toBeGreaterThan(0);
+    expect(p2.length).toBeGreaterThan(0);
+    expect(p2.filter((id) => p1.includes(id) || !b.includes(id))).toEqual([]);
+
+    const third = await boss('POST', '/admin/bdms', { code: 'BDM014', name: 'Third M', territory: 'Madurai', pin: '4321' });
+    const n = third.body.share.map((x: any) => x.outlets);
+    expect([n.length, Math.max(...n) - Math.min(...n) <= 3]).toEqual([3, true]);
+    expect((await boss('POST', '/admin/outlets', { code: 'NEW1', name: 'New shop', type: 'multi_brand', town: 'Madurai', territory: 'madurai', assigned_bdm_id: 'bdm_BDM001' })).status).toBe(400);
+    const near = (await db.query(`SELECT lat, lng, assigned_bdm_id FROM outlets WHERE territory = 'Madurai' AND lat IS NOT NULL LIMIT 1`))[0];
+    const shop = await boss('POST', '/admin/outlets', { code: 'NEW1', name: 'New shop', type: 'multi_brand', town: 'Madurai', territory: 'madurai', lat: near.lat, lng: near.lng });
+    expect([shop.body.outlet.territory, shop.body.outlet.assigned_bdm_id]).toEqual(['Madurai', near.assigned_bdm_id]);
   });
 });

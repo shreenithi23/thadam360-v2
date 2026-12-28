@@ -78,6 +78,41 @@ export function score(
 export const percentile = (value: number, all: number[]) =>
   all.length < 2 ? 1 : all.filter((v) => v < value).length / (all.length - 1);
 
+export type Shop = { id: string; lat: number | null; lng: number | null; open: boolean; owner: string | null };
+
+/**
+ * Splits a city's shops between its BDMs: one compact area each, with about the same number of open shops.
+ * Shops in one building stay together, and each BDM gets the area where they already have most shops.
+ */
+export function splitShops(shops: Shop[], bdms: string[]): Map<string, string> {
+  type Placed = Shop & { lat: number; lng: number };
+  const open = (list: Shop[]) => list.filter((s) => s.open).length;
+  const cut = (list: Placed[], parts: number): Placed[][] => {
+    if (parts === 1) return [list];
+    const range = (v: number[]) => (v.length ? Math.max(...v) - Math.min(...v) : 0);
+    const tall = range(list.map((s) => s.lat)) >= range(list.map((s) => s.lng)) * Math.cos(((list[0]?.lat ?? 0) * Math.PI) / 180);
+    const line = [...list].sort((a, b) => (tall ? a.lat - b.lat || a.lng - b.lng : a.lng - b.lng || a.lat - b.lat) || a.id.localeCompare(b.id));
+    const first = Math.floor(parts / 2), want = (open(line) * first) / parts;
+    let i = 0;
+    for (let n = 0; i < line.length && n < want; i++) if (line[i].open) n++;
+    const even = i;
+    while (i > 0 && i < line.length && metres(line[i - 1], line[i]) <= 15) i++;
+    if (i === line.length) i = even;
+    return [...cut(line.slice(0, i), first), ...cut(line.slice(i), parts - first)];
+  };
+  const groups: Shop[][] = cut(shops.filter((s): s is Placed => s.lat != null && s.lng != null), bdms.length);
+  const held = (g: Shop[], bdm: string) => g.filter((s) => s.owner === bdm).length;
+  const pairs = groups.flatMap((g, i) => bdms.map((bdm) => ({ i, bdm, n: held(g, bdm) }))).sort((a, b) => b.n - a.n || a.i - b.i);
+  const areaOf = new Map<string, Shop[]>(), taken = new Set<number>();
+  for (const p of pairs) if (!areaOf.has(p.bdm) && !taken.has(p.i)) { areaOf.set(p.bdm, groups[p.i]); taken.add(p.i); }
+  // A shop with no location goes to whoever has the fewest open shops, and stays put on a tie.
+  for (const s of shops.filter((x) => x.lat == null || x.lng == null).sort((a, b) => a.id.localeCompare(b.id))) {
+    const [to] = [...bdms].sort((a, b) => open(areaOf.get(a)!) - open(areaOf.get(b)!) || Number(b === s.owner) - Number(a === s.owner));
+    areaOf.get(to)!.push(s);
+  }
+  return new Map([...areaOf].flatMap(([bdm, g]) => g.map((s) => [s.id, bdm] as [string, string])));
+}
+
 export type Candidate = { id: string; name: string; lat: number | null; lng: number | null; score: number; overdue: boolean };
 
 export function buildPlan(candidates: Candidate[], s: PlanSettings) {

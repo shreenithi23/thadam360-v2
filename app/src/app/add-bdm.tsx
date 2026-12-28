@@ -27,6 +27,8 @@ export default function AddBdm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<any>(null);
+  const [share, setShare] = useState<any[]>([]);
+  const sameCity = bdms.filter((b) => b.active && String(b.territory).toLowerCase() === territory.trim().toLowerCase());
 
   const ready = code.trim().length >= 2 && name.trim().length >= 2 && territory.trim().length >= 2 && /^\d{4,6}$/.test(pin);
 
@@ -41,6 +43,7 @@ export default function AddBdm() {
         pin,
       });
       setCreated(res.bdm);
+      setShare(res.share ?? []);
       setCode('');
       setName('');
       setPin('');
@@ -58,7 +61,7 @@ export default function AddBdm() {
           icon={CheckCircle2}
           tone="positive"
           title={`${created.name} added`}
-          text={`Sign-in code: ${created.code} · Territory: ${created.territory}. Share the PIN you set securely.`}
+          text={`Sign-in code: ${created.code} · Territory: ${created.territory}. Share the PIN you set securely.${share.length > 1 ? ` ${created.territory}’s shops are now split by area: ${share.map((x) => `${x.name} ${x.outlets}`).join(', ')}. Plans already made for today stay as they are.` : ''}`}
         />
       )}
 
@@ -69,6 +72,9 @@ export default function AddBdm() {
           <Choices label="Quick-pick territory" value={territories.some((t) => t.value === territory) ? territory : null} options={territories} onChange={setTerritory} />
         )}
         <Field label="Territory" value={territory} onChangeText={setTerritory} placeholder="e.g. Madurai" maxLength={80} />
+        {sameCity.length > 0 && (
+          <T v="small" c={color.slate}>{`${sameCity.map((b) => b.name).join(' and ')} already ${sameCity.length === 1 ? 'covers' : 'cover'} ${sameCity[0].territory}. The shops there will be split by area, about the same number each.`}</T>
+        )}
         <Field label="Sign-in PIN" value={pin} onChangeText={(t) => setPin(t.replace(/\D/g, ''))} secureTextEntry keyboardType="number-pad" placeholder="4 to 6 digits" maxLength={6} error={error} />
         <Primary label="Add BDM" icon={UserPlus} onPress={save} disabled={!ready} busy={busy} />
       </Section>
@@ -76,7 +82,7 @@ export default function AddBdm() {
       {bdms.length > 0 && (
         <Section title="Current team" right={`${bdms.length} BDMs`}>
           {bdms.map((b, i) => (
-            <Row key={b.id} last={i === bdms.length - 1} title={b.name} sub={`${b.code} · ${b.territory}`} />
+            <Row key={b.id} last={i === bdms.length - 1} title={b.name} sub={`${b.code} · ${b.territory}${b.outlets == null ? '' : ` · ${b.outlets} open shops`}`} />
           ))}
         </Section>
       )}

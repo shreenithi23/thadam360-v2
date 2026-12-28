@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkAnswer, dueDate, extractFindings, templateFindings } from '../src/extract.ts';
-import { billing, buildPlan, checklist, DEFAULTS, evidenceLabel, gpsEvidence, percentile, score, type Candidate } from '../src/rules.ts';
+import { billing, buildPlan, checklist, DEFAULTS, evidenceLabel, gpsEvidence, percentile, score, splitShops, type Candidate, type Shop } from '../src/rules.ts';
 import { rupees } from '../src/util.ts';
 
 const bills = (...k: number[]) => billing(k.map((v, i) => ({ month: `2026-0${i + 2}`, amount_paise: v * 100_000 })), '2026-07');
@@ -39,6 +39,36 @@ describe('planning', () => {
   it('makes an empty plan when nothing has a location', () => { expect(buildPlan([{ ...c('x', 50, 0), lat: null, lng: null }], DEFAULTS.plan_settings).stops).toEqual([]); });
 });
 
+describe('two or more BDMs in one city', () => {
+  const shop = (id: string, lat: number | null, lng: number | null, owner: string | null = 'a', open = true): Shop => ({ id, lat, lng, owner, open });
+  const line = Array.from({ length: 10 }, (_, i) => shop('s' + i, 10 + i * 0.01, 78));
+  const sizes = (m: Map<string, string>, bdms: string[]) => bdms.map((b) => [...m.values()].filter((x) => x === b).length);
+  it('gives each BDM one area with the same number of shops', () => {
+    const m = splitShops(line, ['a', 'b']);
+    expect(sizes(m, ['a', 'b'])).toEqual([5, 5]);
+    expect(new Set(line.slice(0, 5).map((s) => m.get(s.id))).size).toBe(1);
+    expect(sizes(splitShops(line, ['a', 'b', 'c']), ['a', 'b', 'c']).sort()).toEqual([3, 3, 4]);
+    expect(sizes(splitShops(line, ['a']), ['a'])).toEqual([10]);
+  });
+  it('leaves a BDM the area where they already have most shops', () => {
+    const held = line.map((s, i) => ({ ...s, owner: i >= 5 ? 'b' : 'a' }));
+    const m = splitShops(held, ['b', 'a']);
+    expect(held.every((s) => m.get(s.id) === s.owner)).toBe(true);
+  });
+  it('keeps shops in one building together and does not count closed shops', () => {
+    const wall = [shop('p', 10, 78), shop('q', 10.01, 78), shop('r', 10.01005, 78), shop('t', 10.02, 78)];
+    const m = splitShops(wall, ['a', 'b']);
+    expect(m.get('q')).toBe(m.get('r'));
+    const shut = splitShops([...line.slice(0, 4).map((s) => ({ ...s, open: false })), ...line.slice(4)], ['a', 'b']);
+    expect(['a', 'b'].map((b) => line.slice(4).filter((s) => shut.get(s.id) === b).length)).toEqual([3, 3]);
+  });
+  it('still gives every shop to someone when locations are missing', () => {
+    const lost = Array.from({ length: 6 }, (_, i) => shop('n' + i, null, null));
+    expect(sizes(splitShops(lost, ['a', 'b']), ['a', 'b'])).toEqual([3, 3]);
+    expect(sizes(splitShops([...lost, shop('x', 10, 78)], ['a', 'b', 'c']), ['a', 'b', 'c']).reduce((x, y) => x + y)).toBe(7);
+    expect(splitShops([], ['a', 'b']).size).toBe(0);
+  });
+});
 describe('check-in evidence', () => {
   const shop = { lat: 9.9, lng: 78 }, go = (m: number, acc: number) => gpsEvidence({ lat: 9.9 + m / 111_195, lng: 78, accuracy_m: acc }, shop, DEFAULTS.gps_thresholds).result;
   it('applies the thresholds', () => {
