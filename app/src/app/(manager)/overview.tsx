@@ -244,23 +244,12 @@ export default function Overview() {
         <PulseCard icon={AlertTriangle} label="For review" value={review.data ? String(anomalies.length) : '–'} hint="pattern flags" tone={anomalies.length > 0 ? 'warning' : 'neutral'} />
       </View>
 
-      {/* Side-by-Side Analytics Bento Row 1 */}
+      {/* Two columns that fill on their own, so a tall card never leaves a gap beside it */}
       <View style={s.bentoRow}>
         <View style={s.bentoCol}>
           <Section first title="Visit proof quality" right={`${visits.length} visits`}>
             <ProofDonut proven={proven} single={single} weak={weak} />
           </Section>
-        </View>
-        <View style={s.bentoCol}>
-          <Section first title="Territory completion" right={`${teamItems.length} BDMs`}>
-            <TerritoryBars items={teamItems} />
-          </Section>
-        </View>
-      </View>
-
-      {/* Side-by-Side Analytics Bento Row 2 */}
-      <View style={s.bentoRow}>
-        <View style={s.bentoCol}>
           <Section first title="Ordering barriers" right={totalBarriers ? `${totalBarriers} total` : undefined}>
             {barrierItems.length === 0 ? (
               <Empty text="No barriers recorded yet." />
@@ -282,9 +271,23 @@ export default function Overview() {
               })
             )}
           </Section>
+          {anomalies.length > 0 && (
+            <Section first title="Patterns for review" right={<Tag label={String(anomalies.length)} tone="warning" />}>
+              <More label={`Inspect ${plural(anomalies.length, 'flagged record')}`}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <Icon as={ShieldCheck} size={15} c={color.slate} />
+                  <T v="small" c={color.slate}>Data patterns for context, not findings of wrongdoing.</T>
+                </View>
+                {anomalies.map((r: any, i: number) => <Row key={i} title={REVIEW[r.type] ?? r.type} sub={r.text} />)}
+              </More>
+            </Section>
+          )}
         </View>
 
         <View style={s.bentoCol}>
+          <Section first title="Territory completion" right={`${teamItems.length} BDMs`}>
+            <TerritoryBars items={teamItems} />
+          </Section>
           {digestHeadlines.length > 0 && (
             <View style={[s.insightCard, { backgroundColor: color.brandSoft, borderColor: color.brandMuted }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -343,18 +346,6 @@ export default function Overview() {
               />
             );
           })}
-        </Section>
-      )}
-
-      {anomalies.length > 0 && (
-        <Section title="Patterns for review" right={<Tag label={String(anomalies.length)} tone="warning" />}>
-          <More label={`Inspect ${plural(anomalies.length, 'flagged record')}`}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-              <Icon as={ShieldCheck} size={15} c={color.slate} />
-              <T v="small" c={color.slate}>Data patterns for context, not findings of wrongdoing.</T>
-            </View>
-            {anomalies.map((r: any, i: number) => <Row key={i} title={REVIEW[r.type] ?? r.type} sub={r.text} />)}
-          </More>
         </Section>
       )}
     </TabScreen>
