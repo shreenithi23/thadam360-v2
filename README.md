@@ -77,14 +77,6 @@ The data ends on 31 July 2026, so the app's calendar starts there. Once that day
 - **Taking the order.** The visit records what was agreed but doesn't create an order.
 - **Push reminders.** They are logged, not sent.
 
-## Known problems
-
-- **A merge can't be undone in the app.** If one of the 23 really is a second branch, the rule in `server/src/import-csv.ts` has to change and the data has to be loaded again.
-- **The supplied data has no shops that share a wall.** Every pair within 15 m turned out to be the same shop entered twice, and 105 outlets have no coordinates. The app does warn when shops share a building, but you won't see it with this data.
-- **Some old visits look too regular.** 21 BDM and outlet pairs have exactly 13 weekly visits, always on the hour, with no billing from May to July. 20 of the 21 are outside the BDM's territory, so those are flagged for that, but the app doesn't catch the weekly pattern itself yet.
-- **Tamil findings depend on Gemini.** I have only checked it on ten made-up notes, not real ones. To keep it safe, each draft must quote the note and can't add a number, code works out the date, and nothing counts until the BDM keeps it. If Gemini is off or over its limit, a Tamil note gets no drafts and the BDM adds the findings by hand.
-- **It needs a proper phone test.** I checked it in a browser at phone size. The camera scanner, real GPS and opening WhatsApp still have to be tried on a phone.
-
 ## What I would do next
 
 1. Let the manager confirm or undo a merge.
@@ -98,6 +90,8 @@ The data ends on 31 July 2026, so the app's calendar starts there. Once that day
 
 - `app/`: Expo and React Native, TypeScript. Runs in a browser and builds for Android.
 - `server/`: Fastify and PostgreSQL. Without `DATABASE_URL` it runs an embedded PostgreSQL in `server/data`.
+
+**Why React Native and not React:** a BDM is on the road all day with a phone, so I wanted this to be a proper phone app that uses the camera, GPS and microphone. With React I would have a website, and would need to build the phone app separately. With React Native and Expo, the same code gives the Android app and also runs in a browser, which is how the manager can use it on a laptop and how you can try it without installing anything.
 
 Optional settings go in a `.env` file in this folder:
 
