@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { T } from '@/ui/kit';
+import { CITIES, LAND_PATHS, place, STATE_H, STATE_PATH, STATE_W } from '@/ui/state-map';
 import { color, radius } from '@/ui/theme';
 
 type Look = { fill: string; stroke: string; dot: string; label: string };
@@ -20,10 +21,9 @@ function pinColors(o: any) {
 
 const TRENDS = [{ color: '#DC2626', label: 'Stopped' }, { color: '#D97706', label: 'Declining' }, { color: '#65A30D', label: 'Growing' }];
 
-function projectOutlets(items: any[], w: number, h: number, look: (o: any) => Look, named: boolean): Pin[] {
+function projectOutlets(items: any[], w: number, h: number, look: (o: any) => Look): Pin[] {
   if (!items.length) return [];
-  // City names need room above the colour key, and the pins need room below the count.
-  const padX = named ? 48 : 36, padTop = named ? 76 : 50, padBot = named ? 68 : 46;
+  const padX = 36, padTop = 50, padBot = 46;
   const innerW = w - padX * 2, innerH = h - padTop - padBot;
 
   const geoItems = items.filter((o) => typeof o.lat === 'number' && typeof o.lng === 'number');
@@ -47,24 +47,34 @@ function projectOutlets(items: any[], w: number, h: number, look: (o: any) => Lo
     return { x, y, o, ...look(o) };
   });
 
-  // Gentle anti-overlap pass
+  return spread(pins, 30, padX, w - padX, padTop, h - padBot);
+}
+
+/** Pins at their real place in the state. */
+const stateOutlets = (items: any[], look: (o: any) => Look) =>
+  spread(items.map((o) => ({ ...place(o.lng, o.lat), o, ...look(o) })), 21, 16, STATE_W - 16, 40, STATE_H - 50);
+
+/** Gently moves overlapping pins apart. */
+function spread(pins: Pin[], gap: number, left: number, right: number, top: number, bottom: number) {
   for (let k = 0; k < 14; k++) {
     for (let i = 0; i < pins.length; i++) {
       for (let j = i + 1; j < pins.length; j++) {
         const a = pins[i], b = pins[j];
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
-        if (d < 30) {
-          const push = (30 - d) / 2, ux = dx / d, uy = dy / d;
-          a.x = Math.min(w - padX, Math.max(padX, a.x - ux * push));
-          a.y = Math.min(h - padBot, Math.max(padTop, a.y - uy * push));
-          b.x = Math.min(w - padX, Math.max(padX, b.x + ux * push));
-          b.y = Math.min(h - padBot, Math.max(padTop, b.y + uy * push));
+        if (d < gap) {
+          const push = (gap - d) / 2, ux = dx / d, uy = dy / d;
+          a.x = Math.min(right, Math.max(left, a.x - ux * push));
+          a.y = Math.min(bottom, Math.max(top, a.y - uy * push));
+          b.x = Math.min(right, Math.max(left, b.x + ux * push));
+          b.y = Math.min(bottom, Math.max(top, b.y + uy * push));
         }
       }
     }
   }
   return pins;
 }
+
+const SEA = '#D5E4E8', LAND = '#E6EBE5', HOME = '#F8FBF6';
 
 const CSS = `
 .t360-out-stage {
@@ -114,35 +124,41 @@ const CSS = `
 }
 `;
 
-/** One name under each group of pins, for a map that covers several cities. */
-function placeNames(pins: Pin[]) {
-  const by = new Map<string, Pin[]>();
-  for (const p of pins) if (p.o.place) by.set(p.o.place, [...(by.get(p.o.place) ?? []), p]);
-  return [...by].map(([name, ps]) => ({ name, x: ps.reduce((n, p) => n + p.x, 0) / ps.length, y: Math.max(...ps.map((p) => p.y)) + 15 }));
+/** A city with pins has its name under them. The others are a dot and a quiet name. */
+function cityNames(pins: Pin[]) {
+  return CITIES.map((c) => {
+    const at = place(...c.at), ps = pins.filter((p) => p.o.place === c.name);
+    if (!ps.length) return { name: c.name, busy: false, dot: at, anchor: c.left ? 'end' as const : 'middle' as const, x: at.x - (c.left ? 5 : 0), y: at.y + (c.left ? 3 : 12) };
+    return { name: c.name, busy: true, dot: at, anchor: 'middle' as const, x: ps.reduce((n, p) => n + p.x, 0) / ps.length, y: Math.max(...ps.map((p) => p.y)) + 13 };
+  });
 }
 
-export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors, legend = TRENDS, noun = ['OUTLET', 'OUTLETS'], streets = true }: {
+export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors, legend = TRENDS, noun = ['OUTLET', 'OUTLETS'], state = false }: {
   allItems: any[];
   activeIds: Set<string>;
   onOpenOutlet: (o: any) => void;
   look?: (o: any) => Look;
   legend?: { color: string; label: string }[];
   noun?: [string, string];
-  /** The drawn streets suit one town, not a map of several cities. */
-  streets?: boolean;
+  /** Draws Tamil Nadu instead of one town's streets. Every item then needs a location. */
+  state?: boolean;
 }) {
-  const W = 356, H = 300;
+  const W = STATE_W, H = state ? STATE_H : 300, size = state ? 0.72 : 0.88;
   // Coordinates stay fixed across filter switches so pins smoothly fade instead of jumping!
-  const pins = useMemo(() => projectOutlets(allItems, W, H, look, !streets), [allItems, look, streets]);
-  const places = useMemo(() => placeNames(pins), [pins]);
+  const pins = useMemo(() => (state ? stateOutlets(allItems, look) : projectOutlets(allItems, W, H, look)), [allItems, look, state, H]);
+  const cities = useMemo(() => (state ? cityNames(pins) : []), [pins, state]);
   const activeCount = activeIds.size;
 
   if (Platform.OS === 'web') {
     return (
-      <div className="t360-out-stage">
+      <div className="t360-out-stage" style={state ? { height: H, background: SEA } : undefined}>
         <style>{CSS}</style>
         <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-          {streets && <>
+          {state ? <>
+            {LAND_PATHS.map((d) => <path key={d} d={d} fill={LAND} />)}
+            <path d={STATE_PATH} fill={HOME} stroke="#9DB5A4" strokeWidth="1.2" strokeLinejoin="round" />
+            {cities.map((c) => !c.busy && <circle key={c.name} cx={c.dot.x} cy={c.dot.y} r="2.2" fill="#8FA396" />)}
+          </> : <>
           <line x1="-10" y1="205" x2="366" y2="145" stroke="#FFFFFF" strokeWidth="20" strokeLinecap="round" />
           <line x1="115" y1="-10" x2="155" y2="310" stroke="#FFFFFF" strokeWidth="14" strokeLinecap="round" />
           <line x1="250" y1="-10" x2="290" y2="310" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
@@ -167,12 +183,12 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors
                 >
                   <title>{`${p.o.name} · ${p.label}`}</title>
                   <ellipse cx={p.x} cy={p.y + 1} rx="6.5" ry="2.6" fill="rgba(14,23,18,0.2)" />
-                  <path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth="1.6" strokeLinejoin="round" />
-                  <circle cx={p.x} cy={p.y - 18.5} r="3.6" fill={p.dot} />
+                  <path d={pinPath(p.x, p.y, size)} fill={p.fill} stroke={p.stroke} strokeWidth="1.6" strokeLinejoin="round" />
+                  <circle cx={p.x} cy={p.y - 21 * size} r={4.1 * size} fill={p.dot} />
                 </g>
               );
             })}
-          {places.map((c) => <text key={c.name} x={c.x} y={c.y} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#33423A" stroke="#E8EFE9" strokeWidth="3" paintOrder="stroke" fontFamily="system-ui, sans-serif">{c.name}</text>)}
+          {cities.map((c) => <text key={c.name} x={c.x} y={c.y} textAnchor={c.anchor} fontSize={c.busy ? 10.5 : 8.5} fontWeight={c.busy ? 700 : 500} fill={c.busy ? '#24322A' : '#6B7D72'} stroke={HOME} strokeWidth="2.5" paintOrder="stroke" fontFamily="system-ui, sans-serif">{c.name}</text>)}
         </svg>
         <div className="t360-out-pill" style={{ top: 12, left: 12, background: '#0E1712', color: '#A3E635' }}>
           {activeCount} {activeCount === 1 ? noun[0] : noun[1]}
@@ -185,9 +201,12 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors
   }
 
   return (
-    <View style={ns.stage}>
-      <Svg width="100%" height={300} viewBox={`0 0 ${W} ${H}`}>
-        {streets && <>
+    <View style={[ns.stage, state && { height: H, backgroundColor: SEA }]}>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        {state ? <>
+          {LAND_PATHS.map((d) => <Path key={d} d={d} fill={LAND} />)}
+          <Path d={STATE_PATH} fill={HOME} stroke="#9DB5A4" strokeWidth={1.2} strokeLinejoin="round" />
+        </> : <>
         <Line x1={-10} y1={205} x2={366} y2={145} stroke="#FFFFFF" strokeWidth={20} strokeLinecap="round" />
         <Line x1={115} y1={-10} x2={155} y2={310} stroke="#FFFFFF" strokeWidth={14} strokeLinecap="round" />
         <Line x1={250} y1={-10} x2={290} y2={310} stroke="#FFFFFF" strokeWidth={10} strokeLinecap="round" />
@@ -200,11 +219,11 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors
           const on = activeIds.has(p.o.id);
           return (
             <G key={p.o.id} opacity={on ? 1 : 0.14}>
-              <Path d={pinPath(p.x, p.y, 0.88)} fill={p.fill} stroke={p.stroke} strokeWidth={1.6} strokeLinejoin="round" />
+              <Path d={pinPath(p.x, p.y, size)} fill={p.fill} stroke={p.stroke} strokeWidth={1.6} strokeLinejoin="round" />
             </G>
           );
         })}
-        {places.map((c) => <SvgText key={c.name} x={c.x} y={c.y} textAnchor="middle" fontSize={10.5} fontWeight="600" fill="#33423A">{c.name}</SvgText>)}
+        {cities.map((c) => <SvgText key={c.name} x={c.x} y={c.y} textAnchor={c.anchor} fontSize={c.busy ? 10.5 : 8.5} fontWeight={c.busy ? '700' : '500'} fill={c.busy ? '#24322A' : '#6B7D72'}>{c.name}</SvgText>)}
       </Svg>
       {pins.filter((p) => activeIds.has(p.o.id)).map((p) => (
         <Pressable

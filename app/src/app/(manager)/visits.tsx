@@ -95,7 +95,7 @@ export default function Visits() {
       {data && !items.length && <Empty text="No visits on this day." />}
       {pins.length > 0 && (
         <View>
-          <OutletsMap allItems={pins} activeIds={pinIds} look={pinLook} legend={LEGEND} noun={['VISIT', 'VISITS']} streets={false} onOpenOutlet={(p) => router.push(`/visit/${p.id}` as any)} />
+          <OutletsMap allItems={pins} activeIds={pinIds} look={pinLook} legend={LEGEND} noun={['VISIT', 'VISITS']} state onOpenOutlet={(p) => router.push(`/visit/${p.id}` as any)} />
           {unplaced > 0 && <T v="small" c={color.slate}>{unplaced === 1 ? '1 visit is not on the map. The shop has no saved location.' : `${unplaced} visits are not on the map. Those shops have no saved location.`}</T>}
         </View>
       )}
