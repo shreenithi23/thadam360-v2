@@ -67,14 +67,14 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 - **A merge cannot be undone in the app.** If one of the 23 really is a second branch, the rule in `server/src/import-csv.ts` has to change and the data has to be loaded again.
 - **No supplied outlets share a wall by their coordinates.** Every pair within 15 m was the same shop entered twice, and 105 outlets have no coordinates. The app warns when shops do share a building, but the supplied data does not trigger it.
 - **21 BDM and outlet pairs have exactly 13 weekly visits, always on the hour, with no billing from May to July.** 20 of the 21 are outside the BDM's territory. Those are flagged as territory mismatches, but the weekly pattern is not detected yet.
-- **Findings are drafted from English notes only.** Voice notes in Tamil can be transcribed, but the BDM must then add findings by hand.
+- **Tamil findings depend on Gemini.** Its drafts were checked on ten made-up notes, not on real ones. Each draft must quote the note and may not add a number, code works out the date, and nothing counts until the BDM keeps it. When Gemini is off or over its limit, a Tamil note gets no drafts and the BDM adds findings by hand.
 - Checked in a browser at phone size. The camera scanner, real GPS and opening WhatsApp still need a test on a phone.
 
 ## What I would do next
 
 1. Let the manager confirm or undo a merge.
 2. Show the amount owed next to the payment question, once that data is available.
-3. Draft findings from Tamil notes.
+3. Check the drafted findings against real Tamil notes from BDMs.
 4. Detect weekly visits that never lead to billing.
 5. Plan a week, not a day.
 
@@ -88,7 +88,7 @@ Optional settings go in a `.env` file in this folder:
 | Variable | Use |
 |---|---|
 | `SARVAM_API_KEY` | Turns voice notes into text. Audio is sent to Sarvam. Without it, notes are typed |
-| `GEMINI_API_KEY` | Writes the manager's daily digest. Figures and recent notes are sent to Google. Without it, fixed rules write it |
+| `GEMINI_API_KEY` | Drafts findings from visit notes in Tamil, English or both, and writes the manager's daily digest. Visit notes and figures are sent to Google. Without it, or when Gemini is busy, fixed rules do both, and they read English notes only |
 | `DATABASE_URL` | A PostgreSQL server to use instead of the embedded one |
 | `PUBLIC_URL` | Address put in owner links. Owners must be able to open it |
 | `MANAGER_PASSWORD` | Replaces `manager-demo` |

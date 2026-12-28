@@ -4,7 +4,7 @@ import path from 'node:path';
 import { SarvamAIClient } from 'sarvamai';
 import { fromDevice, iso, istDate, now, shortDate, today } from '../clock.ts';
 import type { Q, Row } from '../db.ts';
-import { CATEGORIES, KINDS, OWNERS, PROMPT_VERSION, templateFindings } from '../extract.ts';
+import { CATEGORIES, extractFindings, KINDS, OWNERS, type Extraction } from '../extract.ts';
 import type { Ctx, Route } from '../http.ts';
 import { createCommitment, scheduleReminder } from '../commitments.ts';
 import { checklist, gpsEvidence } from '../rules.ts';
@@ -252,7 +252,8 @@ export function visitRoutes(route: Route) {
   route('POST', '/visits/:id/findings/extract', 'bdm', async (c) => {
     const v = await editable(c), n = await noteOf(c.q, v.id);
     if (!n?.text) throw rule('Write a note first');
-    const r = { drafts: templateFindings(n.text, istDate(new Date(v.checkin_at))), generated_by: 'template' as const, model: null, prompt_version: PROMPT_VERSION };
+    // The note may have changed while Gemini was reading it. Then the rules draft from the new text.
+    const r: Extraction = c.prepared?.text === n.text ? c.prepared.result : await extractFindings(n.text, istDate(new Date(v.checkin_at)), { ask: null });
     await c.q.query(`DELETE FROM findings WHERE visit_id = $1 AND state = 'draft'`, [v.id]);
     const [{ base }] = await c.q.query('SELECT COALESCE(max(position), 0) AS base FROM findings WHERE visit_id = $1', [v.id]);
     // A sentence the BDM already ruled on is not drafted again.
@@ -267,7 +268,11 @@ export function visitRoutes(route: Route) {
         [id, v.id, base + i + 1, d.kind, d.category, d.text, d.owner, d.due_date, d.certainty, d.source_quote, r.generated_by, r.model, r.prompt_version, iso(now())]);
     }
     return { findings: (await findingsOf(c.q, v.id)).filter((f) => drafts.includes(f.id)).map(findingItem), generated_by: r.generated_by, model: r.model, prompt_version: r.prompt_version };
-  });
+  }, { prepare: async (c) => {
+    const v = await mine(c), n = await noteOf(c.q, v.id);
+    if (v.status === 'submitted' || !n?.text) return null;
+    return { text: n.text, result: await extractFindings(n.text, istDate(new Date(v.checkin_at)), { log: (m) => c.req.log.warn(m) }) };
+  } });
 
   route('PUT', '/visits/:id/findings', 'bdm', async (c) => {
     const { q, body } = c, list = body?.findings;

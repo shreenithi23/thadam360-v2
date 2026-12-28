@@ -1,4 +1,4 @@
-// Lightweight Gemini AI helper for the Manager Portal daily digest.
+// Lightweight Gemini AI helper for the manager's daily digest and for drafting findings from visit notes.
 // Uses standard fetch with strict timeouts and silent fallback to
 // deterministic templates whenever no GEMINI_API_KEY is set or a call fails.
 import { z } from 'zod';
@@ -10,34 +10,39 @@ export async function askGeminiJson<T>(
   userText: string,
   schema: z.ZodType<T>,
   timeoutMs = 8_000,
+  responseSchema?: object,
+  onFail?: (why: string) => void,
 ): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel())}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel())}:generateContent`;
     const res = await fetch(url, {
       method: 'POST',
       signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
         generationConfig: {
           responseMimeType: 'application/json',
+          ...(responseSchema && { responseSchema }),
           temperature: 0.2,
           maxOutputTokens: 1500,
         },
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) { onFail?.(`HTTP ${res.status}`); return null; }
     const data: any = await res.json();
     const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    if (!raw) return null;
+    if (!raw) { onFail?.(`empty answer (${data?.candidates?.[0]?.finishReason ?? 'no candidate'})`); return null; }
     const parsed = JSON.parse(raw);
     return schema.parse(parsed);
-  } catch {
+  } catch (e: any) {
+    // The name only: a message could repeat part of the note.
+    onFail?.(e?.name ?? 'error');
     return null;
   } finally {
     clearTimeout(timer);

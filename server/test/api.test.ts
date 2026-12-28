@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { iso, now } from '../src/clock.ts';
 import { openDb, type Db } from '../src/db.ts';
@@ -57,6 +57,22 @@ describe('one full visit', () => {
     await call('b1', 'PUT', at + '/note', { text: NOTE, source: 'typed', language: 'en' });
     const drafts = (await call('b1', 'POST', at + '/findings/extract')).body;
     expect(drafts.generated_by).toBe('template');
+    expect(drafts.findings).toHaveLength(4);
+
+    // With a key, Gemini drafts instead. The database stays free while it answers, and a refusal falls back to the rules.
+    const real = globalThis.fetch;
+    let during = 0, reply: () => Response;
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    globalThis.fetch = (async () => { during = (await call('b2', 'PUT', '/visits/none/note', { text: NOTE })).status; return reply(); }) as any;
+    try {
+      const finding = { kind: 'barrier', category: 'credit', text: 'Credit limit reached', owner: 'retailer', certainty: 'confirmed', source_quote: 'Credit limit reached' };
+      reply = () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ findings: [finding] }) }] } }] });
+      const ai = (await call('b1', 'POST', at + '/findings/extract')).body;
+      expect([ai.generated_by, ai.findings.length, ai.findings[0].text, during]).toEqual(['agent', 1, 'Credit limit reached', 404]);
+      reply = () => new Response('{}', { status: 429 });
+      expect((await call('b1', 'POST', at + '/findings/extract')).body).toMatchObject({ generated_by: 'template', model: null });
+    } finally { globalThis.fetch = real; vi.unstubAllEnvs(); }
+    drafts.findings = (await call('b1', 'POST', at + '/findings/extract')).body.findings;
     expect(drafts.findings).toHaveLength(4);
     const kept = drafts.findings.map((f: any) => ({ ...f, state: 'confirmed' }));
     expect((await call('b1', 'PUT', at + '/findings', { findings: kept })).body.findings).toHaveLength(4);

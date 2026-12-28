@@ -87,6 +87,12 @@ describe('findings from a note', () => {
     expect([d('by Friday'), d('tomorrow'), d('by 5 August'), d('on Aug 5th'), d('in 3 days'), d('by 2 January')]).toEqual(['2026-08-07', '2026-08-01', '2026-08-05', '2026-08-05', '2026-08-03', '2027-01-02']);
     expect([d('next week'), d('soon'), d('he may order 10 units'), d('on 31 February')]).toEqual([null, null, null, null]);
   });
+  it('reads Tamil dates, in Tamil or English letters', () => {
+    const d = (s: string) => dueDate(s, FRI)?.date ?? null;
+    expect([d('நாளை அனுப்புறேன்'), d('நாளை மறுநாள் வரேன்'), d('திங்கட்கிழமைக்குள் தரேன்'), d('வெள்ளிக்கிழமை ஆர்டர்'), d('5 நாளைக்குள் ரெடி'), d('naalaiku anupuren'), d('5 days la ready')])
+      .toEqual(['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-07', '2026-08-05', '2026-08-01', '2026-08-05']);
+    expect([d('அடுத்த வாரம்'), d('2 நாள் கழிச்சு பார்க்கலாம்'), d('வெள்ளி நிற போன்')]).toEqual([null, null, null]);
+  });
   const finding = (over: object) => ({ findings: [{ kind: 'distributor_commitment' as const, category: null, text: 'Raise the limit', owner: 'bdm' as const, certainty: 'confirmed' as const, source_quote: 'by Monday', ...over }] });
   it('works out dates itself and rejects invented quotes or numbers', () => {
     expect(checkAnswer(finding({}), NOTE, FRI)[0].due_date).toBe('2026-08-03');

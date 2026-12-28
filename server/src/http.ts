@@ -8,10 +8,11 @@ import { ApiError, sha256, type Actor } from './util.ts';
 
 export type Ctx = {
   q: Q; actor: Actor; body: any; params: any; query: any; req: FastifyRequest; reply: FastifyReply;
-  status(code: number): void; version: number | null;
+  status(code: number): void; version: number | null; prepared?: any;
 };
 type Role = 'bdm' | 'manager' | 'any' | 'public';
-type Opts = { secret?: boolean; strictLimit?: boolean; bodyLimit?: number };
+// `prepare` runs before the transaction opens, for slow calls to other services that must not hold the database.
+type Opts = { secret?: boolean; strictLimit?: boolean; bodyLimit?: number; prepare?: (c: Ctx) => Promise<any> };
 export type Route = (method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, role: Role, fn: (c: Ctx) => Promise<any>, opts?: Opts) => void;
 
 export class Limiter {
@@ -87,13 +88,15 @@ export function makeRoute(app: FastifyInstance, db: Db, limits: { perToken: numb
         const version = im === undefined ? null : Number(String(im).replace(/"/g, ''));
         if (version !== null && !Number.isInteger(version)) throw new ApiError(400, 'validation_failed', 'If-Match must be a version number');
         let status = 200;
-        const ctx = (q: Q): Ctx => ({ q, actor, body: req.body ?? {}, params, query: req.query, req, reply, version, status: (s) => { status = s; } });
+        let prepared: any;
+        const ctx = (q: Q): Ctx => ({ q, actor, body: req.body ?? {}, params, query: req.query, req, reply, version, prepared, status: (s) => { status = s; } });
         const send = (out: any) => (out === undefined ? reply.status(204).send() : reply.status(status).send(out));
 
         if (method === 'GET' && !opts.secret) return send(await fn(ctx(db)));
 
         const key = req.headers['idempotency-key'] as string | undefined;
         if (key !== undefined && (key.length < 8 || key.length > 64)) throw new ApiError(400, 'validation_failed', 'Idempotency-Key must be 8 to 64 characters');
+        if (opts.prepare) prepared = await opts.prepare(ctx(db));
         // Answers that carry a one-time secret are never stored, so a repeat runs again.
         if (!key || opts.secret || actor.id === 'public') return send(await db.tx((q) => fn(ctx(q))));
 
