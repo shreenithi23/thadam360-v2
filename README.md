@@ -20,7 +20,7 @@ The first run installs everything, builds the app and loads the four supplied CS
 
 You are not standing in the shop, so on the scan screen tap **Use the sample sticker**. To test the location check as well, open **Me** and choose **Pretend I'm there**.
 
-`npm run reset` deletes all visits and loads the supplied files again. Stop the server first.
+`npm run reset` deletes all visits and loads the supplied files again. Stop the app first; if it is still running, the reset stops with a message and changes nothing.
 
 ## One row to look at
 

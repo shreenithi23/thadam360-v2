@@ -3,13 +3,13 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.ts';
 import { JOBS } from './commitments.ts';
-import { openDb } from './db.ts';
+import { openDb, stopIfInUse } from './db.ts';
 import { exampleVisits } from './examples.ts';
 import { importCsv } from './import-csv.ts';
 import { seedConfig } from './seed.ts';
 
 const url = process.env.DATABASE_URL;
-const db = await openDb({ url, dir: process.env.DATA_DIR ?? 'data/pg' });
+const db = await openDb({ url, dir: process.env.DATA_DIR ?? 'data/pg' }).catch(stopIfInUse);
 const demo = process.env.DEMO !== 'off';
 if (!(await db.query('SELECT 1 FROM config LIMIT 1')).length) {
   if (demo) { console.log('First start: loading the supplied files', await importCsv(db)); await exampleVisits(db); } else await db.tx((q) => seedConfig(q, false));
