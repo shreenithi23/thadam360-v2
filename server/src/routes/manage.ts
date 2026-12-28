@@ -154,7 +154,7 @@ export function managerRoutes(route: Route) {
     const d = await dayOr(q, day(query));
     if (query.label && !['corroborated', 'partial', 'self_reported'].includes(query.label)) failed([{ field: 'label', rule: 'one_of', message: 'is not a known label' }]);
     const rows = await q.query(
-      `SELECT v.*, o.name AS outlet_name, o.shares_location_with, b.name AS bdm_name, b.code AS bdm_code,
+      `SELECT v.*, o.name AS outlet_name, o.lat AS outlet_lat, o.lng AS outlet_lng, o.territory AS outlet_territory, o.shares_location_with, b.name AS bdm_name, b.code AS bdm_code,
          (SELECT count(*) FROM findings f WHERE f.visit_id = v.id AND f.state = 'confirmed') AS findings_count, k.status AS ack_status, k.channel AS ack_channel
        FROM visits v JOIN outlets o ON o.id = v.outlet_id JOIN bdms b ON b.id = v.bdm_id
        LEFT JOIN LATERAL (SELECT status, channel FROM acknowledgments k WHERE k.visit_id = v.id ORDER BY created_at DESC LIMIT 1) k ON true
@@ -162,7 +162,8 @@ export function managerRoutes(route: Route) {
     return {
       date: d,
       items: rows.map((v) => ({
-        visit_id: v.id, status: v.status, outlet: { id: v.outlet_id, name: v.outlet_name }, bdm: { id: v.bdm_id, code: v.bdm_code, name: v.bdm_name }, ...evidence(v),
+        visit_id: v.id, status: v.status, outlet: { id: v.outlet_id, name: v.outlet_name, territory: v.outlet_territory, lat: v.outlet_lat, lng: v.outlet_lng },
+        bdm: { id: v.bdm_id, code: v.bdm_code, name: v.bdm_name }, ...evidence(v),
         checkin_at: v.checkin_at, checkout_at: v.checkout_at, duration_seconds: v.duration_seconds, findings_count: v.findings_count,
         acknowledgment_status: v.ack_status, acknowledgment_channel: v.ack_channel, exceptions: v.exceptions,
       })).filter((v) => !query.label || v.label === query.label),

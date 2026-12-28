@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApi } from '@/lib/api';
@@ -8,8 +8,17 @@ import { addDays, clock, EXCEPTION, LABEL, longDay, minutes, today } from '@/lib
 import { Calendar } from '@/ui/calendar';
 import { Empty, Icon, IconButton, Loading, Notice, Row, Section, Sheet, T, TabScreen, Tag } from '@/ui/kit';
 import { Night, Stats } from '@/ui/night';
+import { OutletsMap } from '@/ui/outlets-map';
 import { color, MARGIN, radius, space } from '@/ui/theme';
 import { useTheme } from '@/ui/theme-context';
+
+const PINS: Record<string, { fill: string; stroke: string; dot: string; label: string }> = {
+  corroborated: { fill: '#A3E635', stroke: '#0E1712', dot: '#0E1712', label: LABEL.corroborated.name },
+  partial: { fill: '#D97706', stroke: '#FFFFFF', dot: '#FFFFFF', label: LABEL.partial.name },
+  self_reported: { fill: '#DC2626', stroke: '#FFFFFF', dot: '#FFFFFF', label: LABEL.self_reported.name },
+};
+const pinLook = (v: any) => PINS[v.label];
+const LEGEND = [{ color: '#65A30D', label: LABEL.corroborated.name }, { color: '#D97706', label: LABEL.partial.name }, { color: '#DC2626', label: LABEL.self_reported.name }];
 
 export default function Visits() {
   useTheme();
@@ -23,6 +32,12 @@ export default function Visits() {
   const items: any[] = data?.items ?? [];
   const look = items.filter((v) => v.label !== 'corroborated' || v.exceptions.length || v.acknowledgment_status === 'disputed');
   const fine = items.filter((v) => !look.includes(v));
+
+  // A shop with no saved location is counted under the map, never drawn at a made-up spot.
+  const pins = useMemo(() => (data?.items ?? []).filter((v: any) => typeof v.outlet.lat === 'number' && typeof v.outlet.lng === 'number')
+    .map((v: any) => ({ id: v.visit_id, name: `${v.outlet.name}, ${v.bdm.name}`, lat: v.outlet.lat, lng: v.outlet.lng, place: v.outlet.territory, label: v.label })), [data]);
+  const pinIds = useMemo(() => new Set<string>(pins.map((p: any) => p.id)), [pins]);
+  const unplaced = items.length - pins.length;
 
   const row = (v: any, i: number, arr: any[]) => (
     <Row
@@ -78,6 +93,12 @@ export default function Visits() {
 
       {!data && (error ? <Notice icon={RefreshCw} tone="danger" title="Visits did not load" text={error} action={{ label: 'Try again', onPress: reload }} /> : <Loading />)}
       {data && !items.length && <Empty text="No visits on this day." />}
+      {pins.length > 0 && (
+        <View>
+          <OutletsMap allItems={pins} activeIds={pinIds} look={pinLook} legend={LEGEND} noun={['VISIT', 'VISITS']} streets={false} onOpenOutlet={(p) => router.push(`/visit/${p.id}` as any)} />
+          {unplaced > 0 && <T v="small" c={color.slate}>{unplaced === 1 ? '1 visit is not on the map. The shop has no saved location.' : `${unplaced} visits are not on the map. Those shops have no saved location.`}</T>}
+        </View>
+      )}
       {look.length > 0 && <Section first title="Needs a look" right={<Tag label={String(look.length)} tone="warning" />}>{look.map(row)}</Section>}
       {fine.length > 0 && <Section first={!look.length} title="Proven" right={<Tag label={String(fine.length)} tone="positive" />}>{fine.map(row)}</Section>}
     </TabScreen>

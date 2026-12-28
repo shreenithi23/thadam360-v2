@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { G, Line, Path, Rect } from 'react-native-svg';
+import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { T } from '@/ui/kit';
 import { color, radius } from '@/ui/theme';
 
+type Look = { fill: string; stroke: string; dot: string; label: string };
 type Pin = { x: number; y: number; o: any; fill: string; stroke: string; dot: string; label: string };
 
 function pinPath(x: number, y: number, s = 0.92) {
@@ -17,9 +18,12 @@ function pinColors(o: any) {
   return { fill: '#FFFFFF', stroke: '#4D7C0F', dot: '#4D7C0F', label: 'Active' };
 }
 
-function projectOutlets(items: any[], w = 356, h = 300): Pin[] {
+const TRENDS = [{ color: '#DC2626', label: 'Stopped' }, { color: '#D97706', label: 'Declining' }, { color: '#65A30D', label: 'Growing' }];
+
+function projectOutlets(items: any[], w: number, h: number, look: (o: any) => Look, named: boolean): Pin[] {
   if (!items.length) return [];
-  const padX = 36, padTop = 50, padBot = 46;
+  // City names need room above the colour key, and the pins need room below the count.
+  const padX = named ? 48 : 36, padTop = named ? 76 : 50, padBot = named ? 68 : 46;
   const innerW = w - padX * 2, innerH = h - padTop - padBot;
 
   const geoItems = items.filter((o) => typeof o.lat === 'number' && typeof o.lng === 'number');
@@ -40,7 +44,7 @@ function projectOutlets(items: any[], w = 356, h = 300): Pin[] {
       x = padX + ((col + 0.5) / cols) * innerW;
       y = padTop + ((row + 0.5) / Math.max(1, Math.ceil(items.length / cols))) * innerH;
     }
-    return { x, y, o, ...pinColors(o) };
+    return { x, y, o, ...look(o) };
   });
 
   // Gentle anti-overlap pass
@@ -110,14 +114,27 @@ const CSS = `
 }
 `;
 
-export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
+/** One name under each group of pins, for a map that covers several cities. */
+function placeNames(pins: Pin[]) {
+  const by = new Map<string, Pin[]>();
+  for (const p of pins) if (p.o.place) by.set(p.o.place, [...(by.get(p.o.place) ?? []), p]);
+  return [...by].map(([name, ps]) => ({ name, x: ps.reduce((n, p) => n + p.x, 0) / ps.length, y: Math.max(...ps.map((p) => p.y)) + 15 }));
+}
+
+export function OutletsMap({ allItems, activeIds, onOpenOutlet, look = pinColors, legend = TRENDS, noun = ['OUTLET', 'OUTLETS'], streets = true }: {
   allItems: any[];
   activeIds: Set<string>;
   onOpenOutlet: (o: any) => void;
+  look?: (o: any) => Look;
+  legend?: { color: string; label: string }[];
+  noun?: [string, string];
+  /** The drawn streets suit one town, not a map of several cities. */
+  streets?: boolean;
 }) {
   const W = 356, H = 300;
   // Coordinates stay fixed across filter switches so pins smoothly fade instead of jumping!
-  const pins = useMemo(() => projectOutlets(allItems, W, H), [allItems]);
+  const pins = useMemo(() => projectOutlets(allItems, W, H, look, !streets), [allItems, look, streets]);
+  const places = useMemo(() => placeNames(pins), [pins]);
   const activeCount = activeIds.size;
 
   if (Platform.OS === 'web') {
@@ -125,6 +142,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
       <div className="t360-out-stage">
         <style>{CSS}</style>
         <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+          {streets && <>
           <line x1="-10" y1="205" x2="366" y2="145" stroke="#FFFFFF" strokeWidth="20" strokeLinecap="round" />
           <line x1="115" y1="-10" x2="155" y2="310" stroke="#FFFFFF" strokeWidth="14" strokeLinecap="round" />
           <line x1="250" y1="-10" x2="290" y2="310" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" />
@@ -133,6 +151,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
           <rect x="180" y="34" width="52" height="56" rx="4" fill="#D9E2DB" />
           <rect x="268" y="198" width="64" height="52" rx="4" fill="#D9E2DB" />
           <rect x="26" y="224" width="66" height="46" rx="4" fill="#D9E2DB" />
+          </>}
 
           {/* Render inactive pins behind active ones */}
           {pins
@@ -153,14 +172,13 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
                 </g>
               );
             })}
+          {places.map((c) => <text key={c.name} x={c.x} y={c.y} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#33423A" stroke="#E8EFE9" strokeWidth="3" paintOrder="stroke" fontFamily="system-ui, sans-serif">{c.name}</text>)}
         </svg>
         <div className="t360-out-pill" style={{ top: 12, left: 12, background: '#0E1712', color: '#A3E635' }}>
-          {activeCount} {activeCount === 1 ? 'OUTLET' : 'OUTLETS'}
+          {activeCount} {activeCount === 1 ? noun[0] : noun[1]}
         </div>
         <div className="t360-out-pill" style={{ bottom: 12, left: 12, background: 'rgba(255,255,255,0.92)', color: '#0F1813', gap: 10 }}>
-          <span><span style={{ color: '#DC2626' }}>●</span> Stopped</span>
-          <span><span style={{ color: '#D97706' }}>●</span> Declining</span>
-          <span><span style={{ color: '#65A30D' }}>●</span> Growing</span>
+          {legend.map((l) => <span key={l.label}><span style={{ color: l.color }}>●</span> {l.label}</span>)}
         </div>
       </div>
     );
@@ -169,6 +187,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
   return (
     <View style={ns.stage}>
       <Svg width="100%" height={300} viewBox={`0 0 ${W} ${H}`}>
+        {streets && <>
         <Line x1={-10} y1={205} x2={366} y2={145} stroke="#FFFFFF" strokeWidth={20} strokeLinecap="round" />
         <Line x1={115} y1={-10} x2={155} y2={310} stroke="#FFFFFF" strokeWidth={14} strokeLinecap="round" />
         <Line x1={250} y1={-10} x2={290} y2={310} stroke="#FFFFFF" strokeWidth={10} strokeLinecap="round" />
@@ -176,6 +195,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
         <Rect x={180} y={34} width={52} height={56} rx={4} fill="#D9E2DB" />
         <Rect x={268} y={198} width={64} height={52} rx={4} fill="#D9E2DB" />
         <Rect x={26} y={224} width={66} height={46} rx={4} fill="#D9E2DB" />
+        </>}
         {pins.map((p) => {
           const on = activeIds.has(p.o.id);
           return (
@@ -184,6 +204,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
             </G>
           );
         })}
+        {places.map((c) => <SvgText key={c.name} x={c.x} y={c.y} textAnchor="middle" fontSize={10.5} fontWeight="600" fill="#33423A">{c.name}</SvgText>)}
       </Svg>
       {pins.filter((p) => activeIds.has(p.o.id)).map((p) => (
         <Pressable
@@ -195,7 +216,7 @@ export function OutletsMap({ allItems, activeIds, onOpenOutlet }: {
         />
       ))}
       <View style={[ns.pill, { top: 12, left: 12, backgroundColor: color.night }]}>
-        <T v="monoStrong" c={color.brandInverse}>{activeCount} {activeCount === 1 ? 'OUTLET' : 'OUTLETS'}</T>
+        <T v="monoStrong" c={color.brandInverse}>{activeCount} {activeCount === 1 ? noun[0] : noun[1]}</T>
       </View>
     </View>
   );

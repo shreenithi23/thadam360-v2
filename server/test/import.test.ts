@@ -84,6 +84,7 @@ describe('the supplied files', () => {
     const today = await get('/dashboard/today'), proof = await get('/dashboard/evidence');
     expect([today.date, proof.date]).toEqual(['2026-07-31', '2026-07-31']);
     expect(proof.items).toHaveLength(6);
+    for (const v of proof.items) expect(v.outlet).toMatchObject({ territory: expect.any(String), lat: expect.any(Number), lng: expect.any(Number) });
     expect((await get('/dashboard/evidence?date=2026-08-03')).items).toHaveLength(0);
   });
 });
