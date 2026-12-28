@@ -34,11 +34,11 @@ export const LABEL: Record<string, { name: string; tone: 'positive' | 'warning' 
   corroborated: { name: 'Proven', tone: 'positive' }, partial: { name: 'Partly proven', tone: 'warning' }, self_reported: { name: 'Self-reported', tone: 'danger' },
 };
 export const ACK: Record<string, string> = { pending: 'Waiting for the owner', acknowledged: 'Owner confirmed', disputed: 'Owner disagrees', declined: 'Owner declined', unavailable: 'Owner not there', expired: 'Out of date' };
-export function trendTag(o: { trend?: string; change_pct?: number | null }): { label: string; tone: 'danger' | 'warning' | 'positive' | 'neutral' } {
+export function trendTag(o: { trend?: string; average_pct?: number | null }): { label: string; tone: 'danger' | 'warning' | 'positive' | 'neutral' } {
   if (o.trend === 'dormant') return { label: 'Stopped buying', tone: 'danger' };
-  if (o.trend === 'declining') return { label: o.change_pct != null && o.change_pct < 0 ? `Down ${-o.change_pct}%` : 'Declining', tone: 'warning' };
+  if (o.trend === 'declining') return { label: o.average_pct != null && o.average_pct < 0 ? `${-o.average_pct}% below average` : 'Declining', tone: 'warning' };
   if (o.trend === 'growing') return { label: 'Growing', tone: 'positive' };
-  return { label: o.trend === 'new' ? 'New' : 'Steady', tone: 'neutral' };
+  return { label: o.trend === 'new' ? 'Never bought' : 'Steady', tone: 'neutral' };
 }
 export function dueText(c: { due_date: string | null; is_overdue: boolean; status: string }): { text: string; tone: 'danger' | 'brand' | 'neutral' } {
   if (c.status === 'completed' || c.status === 'cancelled') return { text: c.status === 'completed' ? 'Completed' : 'Cancelled', tone: 'neutral' };

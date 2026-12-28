@@ -51,10 +51,17 @@ describe('check-in evidence', () => {
 });
 
 it('builds at most five checklist items, late promises first', () => {
-  const items = checklist({ billing: bills(9, 9, 100, 100, 100, 40), type: 'multi_brand', lastBarrier: { text: 'Credit', date: '2026-07-01' },
+  const items = checklist({ billing: bills(9, 9, 100, 100, 100, 40), type: 'multi_brand', creditDays: 30, lastBarrier: { text: 'Credit', date: '2026-07-01' },
     commitments: ['2026-07-30', '2026-07-20', '2026-09-01'].map((d, i) => ({ id: 'c' + i, description: 'P' + i, due_date: d })) }, FRI);
-  expect(items.map((i) => i.topic)).toEqual(['commitment', 'commitment', 'decline', 'barrier', 'display']);
+  expect(items.map((i) => i.topic)).toEqual(['commitment', 'commitment', 'decline', 'dues', 'order']);
   expect(items[0].prompt).toBe('Follow up: P1');
+});
+it('asks about payment only where the shop buys on credit', () => {
+  const topics = (creditDays: number | null, b = bills(9, 9, 100, 100, 100, 40)) => checklist({ billing: b, type: 'multi_brand', creditDays, lastBarrier: null, commitments: [] }, FRI).map((i) => i.topic);
+  expect(topics(30)).toEqual(['decline', 'display', 'dues', 'order']);
+  expect(topics(null)).toContain('dues');
+  expect(topics(0)).toEqual(['decline', 'display', 'order']);
+  expect(topics(30, bills(0, 0, 0, 0, 0, 0))).toEqual(['display', 'order']);
 });
 
 describe('findings from a note', () => {

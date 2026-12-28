@@ -39,7 +39,7 @@ describe('one full visit', () => {
     expect(brief.billing).toMatchObject({ change_pct: -45, trend: 'declining', latest_display: '₹2.1L' });
     expect(brief.dues).toEqual({ status: 'unavailable', amount_paise: null });
 
-    const cid = randomUUID(), body = { client_visit_id: cid, plan_stop_id: stop.id, outlet_id: 'out_1001', qr_token: 'fieldiq://o/' + demoToken('1001'), gps: await gpsAt('out_1001', 11), device_time: new Date().toISOString() };
+    const cid = randomUUID(), body = { client_visit_id: cid, plan_stop_id: stop.id, outlet_id: 'out_1001', qr_token: 'thadam360://o/' + demoToken('1001'), gps: await gpsAt('out_1001', 11), device_time: new Date().toISOString() };
     const v = await call('b1', 'POST', '/visits', body);
     expect(v.status).toBe(201);
     expect(v.body.evidence).toMatchObject({ qr_result: 'match', gps_result: 'match', gps_distance_m: 11, label: 'corroborated', shares_location_with: 2 });

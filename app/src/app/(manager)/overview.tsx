@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { useApi } from '@/lib/api';
 import { CATEGORY, dayMonth, dueText, istDate, longDay, plural, today } from '@/lib/format';
 import { Bar, Empty, Icon, Loading, More, Notice, Row, Section, T, TabScreen, Tag } from '@/ui/kit';
@@ -99,34 +99,24 @@ function ProofDonut({ proven, single, weak }: { proven: number; single: number; 
   );
 }
 
-/** Vertical SVG Column Chart comparing route completion % across territories. */
+/** Route completion by territory. One row each, so twelve names stay readable. */
 function TerritoryBars({ items }: { items: any[] }) {
   if (!items.length) return <Empty text="No territory data yet." />;
-  const W = 320, H = 156, padTop = 26, padBot = 30, plotH = H - padTop - padBot;
-  const slot = W / items.length;
-  const barW = Math.min(36, slot * 0.56);
   return (
-    <Svg width="100%" height={164} viewBox={`0 0 ${W} ${H}`}>
-      {[0, 0.5, 1].map((g) => (
-        <Rect key={g} x={8} y={padTop + plotH * (1 - g)} width={W - 16} height={1} fill={color.rule} />
-      ))}
-      {items.map((r, i) => {
+    <View style={{ gap: 8 }}>
+      {items.map((r) => {
         const pct = r.planned ? Math.round((r.submitted / r.planned) * 100) : 0;
-        const h = Math.max(6, (pct / 100) * plotH);
-        const cx = slot * i + slot / 2;
-        const x = cx - barW / 2;
-        const y = padTop + plotH - h;
-        const fill = pct >= 70 ? color.brand : pct >= 40 ? '#F59E0B' : '#CBD5E1';
-        const short = (r.bdm?.territory ?? '').slice(0, 7);
         return (
-          <G key={r.bdm.id}>
-            <SvgText x={cx} y={y - 7} textAnchor="middle" fontSize={10.5} fontWeight="700" fill={color.ink}>{pct}%</SvgText>
-            <Rect x={x} y={y} width={barW} height={h} rx={7} fill={fill} />
-            <SvgText x={cx} y={H - 10} textAnchor="middle" fontSize={10} fontWeight="500" fill={color.slate}>{short}</SvgText>
-          </G>
+          <View key={r.bdm.id} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <T v="small" numberOfLines={1} style={{ width: 88 }}>{r.bdm.territory}</T>
+            <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: color.subtle, overflow: 'hidden' }}>
+              <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: pct >= 70 ? color.brand : '#F59E0B' }} />
+            </View>
+            <T v="mono" c={color.slate} style={{ width: 72, textAlign: 'right' }}>{r.submitted}/{r.planned} · {pct}%</T>
+          </View>
         );
       })}
-    </Svg>
+    </View>
   );
 }
 
@@ -262,7 +252,7 @@ export default function Overview() {
           </Section>
         </View>
         <View style={s.bentoCol}>
-          <Section first title="Territory completion" right={`${teamItems.length} reps`}>
+          <Section first title="Territory completion" right={`${teamItems.length} BDMs`}>
             <TerritoryBars items={teamItems} />
           </Section>
         </View>

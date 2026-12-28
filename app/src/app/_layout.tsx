@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { homeFor, SessionProvider, useSession } from '@/lib/session';
-import { Intro } from '@/ui/intro';
+import { Intro, introSeen } from '@/ui/intro';
 import { color } from '@/ui/theme';
 import { ThemeProvider, useTheme } from '@/ui/theme-context';
 
@@ -21,7 +21,7 @@ function Screens() {
   const { ready, session } = useSession();
   const { mode, isDark } = useTheme();
   const [fonts, fontError] = useFonts({ InterTight_300Light, InterTight_400Regular, InterTight_500Medium, GeistMono_400Regular, GeistMono_500Medium });
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(() => !introSeen());
   const show = ready && (fonts || !!fontError);
   useEffect(() => { if (show) SplashScreen.hideAsync().catch(() => {}); }, [show]);
   if (!show) return null;

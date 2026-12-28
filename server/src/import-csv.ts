@@ -1,4 +1,4 @@
-// Imports the 4 FieldIQ CSV files (BDMs, Outlets, Billing, Visits) into the database.
+// Imports the 4 supplied CSV files (BDMs, Outlets, Billing, Visits) into the database.
 // Cleans common data quality issues (casing, town aliases, mixed date formats, blank names, etc.)
 // Used by the first server start, `npm run reset`, and `npm run import -- <folder-with-csvs>`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -139,6 +139,9 @@ export function readFiles(dir: string): Files {
   return found as Files;
 }
 
+/** "30", "30 days", "COD" or blank. Blank stays unknown, because it is not the same as no credit. */
+const creditDays = (raw = '') => (/^cod$/i.test(raw.trim()) ? 0 : /^\d+/.test(raw.trim()) ? parseInt(raw, 10) : null);
+
 /** Loads the four files into an empty database, all or nothing. */
 export async function importCsv(db: Db, dir = SUPPLIED_DIR, asOfDate = SUPPLIED_AS_OF) {
   const { bdms: bdmRows, outlets: outletRows, billing: billingRows, visits: visitRows } = readFiles(dir);
@@ -191,13 +194,14 @@ export async function importCsv(db: Db, dir = SUPPLIED_DIR, asOfDate = SUPPLIED_
     }
 
     // 2. Outlets. The first row of a shop is kept, and later rows for the same shop point to it.
-    const keptFor = new Map<string, string>(), alsoListed = new Map<string, { code: string; name: string }[]>(), firstOf = new Map<string, string>();
+    const keptFor = new Map<string, string>(), alsoListed = new Map<string, { code: string; name: string }[]>(), firstOf = new Map<string, string>(), credit = new Map<string, number | null>();
     for (const r of outletRows) {
       const code = r['Outlet Code'].trim().toUpperCase(), key = sameShop(r), first = key && firstOf.get(key);
       if (first) {
         keptFor.set(code, first);
         alsoListed.set(first, [...(alsoListed.get(first) ?? []), { code, name: r['Outlet Name'].trim() }]);
       } else if (key) firstOf.set(key, code);
+      credit.set(first ?? code, credit.get(first ?? code) ?? creditDays(r['Credit Days']));
     }
     const kept = (raw?: string) => { const c = raw?.trim().toUpperCase(); return c && (keptFor.get(c) ?? c); };
     const latestMonth = asOfDate.slice(0, 7);
@@ -230,9 +234,9 @@ export async function importCsv(db: Db, dir = SUPPLIED_DIR, asOfDate = SUPPLIED_
 
       const assignedBdmId = bdmByTerritory.get(territory) ?? null;
       await q.query(
-        `INSERT INTO outlets (id, code, name, type, town, territory, lat, lng, assigned_bdm_id, status, also_listed_as, overruled_status)
-         VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (code) DO NOTHING`,
-        [id, code, name, type, territory, lat, lng, assignedBdmId, status, JSON.stringify(alsoListed.get(code) ?? []), overruled],
+        `INSERT INTO outlets (id, code, name, type, town, territory, lat, lng, assigned_bdm_id, status, also_listed_as, overruled_status, credit_days)
+         VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (code) DO NOTHING`,
+        [id, code, name, type, territory, lat, lng, assignedBdmId, status, JSON.stringify(alsoListed.get(code) ?? []), overruled, credit.get(code) ?? null],
       );
       await q.query(
         'INSERT INTO outlet_qr_tokens (id, outlet_id, token_hash, issued_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',

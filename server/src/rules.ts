@@ -39,6 +39,8 @@ export function billing(months: Bill[], latestMonth: string) {
   const lastBilled = [...earlier].reverse().find((m) => m.amount_paise > 0)?.month ?? null;
   return {
     latest_month: latestMonth, latest: L, previous, average: Math.round(A), trend, lastBilled,
+    // Against the three-month average, the same comparison the trend and the plan use.
+    average_pct: A ? Math.round((L / A - 1) * 100) : null,
     change_pct: previous ? Math.round(((L - previous) / previous) * 100) : null,
     six_month: [0, 1, 2, 3, 4, 5].reduce((s, n) => s + (byMonth.get(back(n)) ?? 0), 0),
     six: [5, 4, 3, 2, 1, 0].map((n) => ({ month: back(n), amount_paise: byMonth.get(back(n)) ?? 0 })),
@@ -144,7 +146,7 @@ export function evidenceLabel(qr: string, gps: string, fakeGps = false) {
 }
 
 export function checklist(o: {
-  billing: Billing; type: string; commitments: OpenCommitment[]; lastBarrier: { text: string; date: string } | null;
+  billing: Billing; type: string; creditDays: number | null; commitments: OpenCommitment[]; lastBarrier: { text: string; date: string } | null;
 }, today: string) {
   const b = o.billing, month = monthName(b.latest_month);
   const due = o.commitments.filter((c) => c.due_date && c.due_date <= addDays(today, 2)).sort((x, y) => x.due_date!.localeCompare(y.due_date!));
@@ -159,8 +161,12 @@ export function checklist(o: {
   if (o.type === 'multi_brand') items.push({ topic: 'display', prompt: 'Check display and demo units', why: 'Multi-brand counters compete for display space' });
   if (o.type === 'single_brand') items.push({ topic: 'stock', prompt: 'Review the stock mix', why: 'Single-brand counter' });
   if (o.type === 'large_format') items.push({ topic: 'stock', prompt: "Agree next month's stock plan", why: 'Large-format store' });
-  items.push(b.trend === 'dormant'
+  // Collecting dues and the next order close every visit, so a long list never pushes them out.
+  const close: typeof items = [];
+  if (o.creditDays !== 0 && (b.latest > 0 || b.lastBilled)) close.push({ topic: 'dues', prompt: 'Ask about pending payment',
+    why: o.creditDays ? `Buys on ${o.creditDays} days' credit. The amount owed is not in the data` : 'Credit terms are not recorded' });
+  close.push(b.trend === 'dormant'
     ? { topic: 'order', prompt: 'Agree one step to restart orders', why: `Last billed in ${monthName(b.lastBilled!)}` }
     : { topic: 'order', prompt: 'Take the next order', why: b.latest ? `Last month billed ${rupees(b.latest)}` : 'No billing yet' });
-  return items.slice(0, 5);
+  return [...items.slice(0, 5 - close.length), ...close];
 }

@@ -9,6 +9,9 @@ import { Field, More, Notice, Primary, Secondary, T, TextButton } from '@/ui/kit
 import { Night } from '@/ui/night';
 import { cardShadow, color, MARGIN, radius, space } from '@/ui/theme';
 
+/** On a laptop the form stays the width of a phone. */
+const column = { width: '100%', maxWidth: 480, alignSelf: 'center' } as const;
+
 export default function SignIn() {
   const { signIn, base, setBase, notice } = useSession(), inset = useSafeAreaInsets();
   const [manager, setManager] = useState(false), [code, setCode] = useState(''), [pin, setPin] = useState(''), [password, setPassword] = useState('');
@@ -26,6 +29,7 @@ export default function SignIn() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.canvas }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         <Night style={{ minHeight: 280, justifyContent: 'flex-end', padding: MARGIN, paddingTop: inset.top + space.x3, paddingBottom: space.x4 }}>
+          <View style={column}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.x1, marginBottom: space.x2 }}>
             <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: color.nightRaised, borderWidth: 1, borderColor: 'rgba(163,230,53,0.45)', alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={24} height={24} viewBox="0 0 1024 1024">
@@ -41,8 +45,9 @@ export default function SignIn() {
           </View>
           <T v="titleL" c={color.white} accessibilityRole="header">{manager ? 'See which visits you can trust.' : 'Plan the beat. Prove the visit.'}</T>
           <T v="small" c={color.nightMuted} style={{ marginTop: space.x1 }}>{manager ? 'Pipeline integrity, team progress & follow-ups.' : 'Smart routing, verified check-ins & voice notes.'}</T>
+          </View>
         </Night>
-        <View style={{ paddingHorizontal: MARGIN, marginTop: -space.x3, paddingBottom: space.x2 + inset.bottom }}>
+        <View style={{ ...column, maxWidth: 480 + 2 * MARGIN, paddingHorizontal: MARGIN, marginTop: -space.x3, paddingBottom: space.x2 + inset.bottom }}>
           <View style={{ backgroundColor: color.surface, borderRadius: radius.lg, padding: space.x2, borderWidth: 1, borderColor: 'rgba(15,24,19,0.05)', ...cardShadow }}>
             {notice && <Notice icon={Info} title={notice} />}
             {manager

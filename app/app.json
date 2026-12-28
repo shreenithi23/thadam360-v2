@@ -3,7 +3,7 @@
     "name": "தடம்360",
     "slug": "thadam360",
     "version": "1.0.0",
-    "scheme": "fieldiq",
+    "scheme": "thadam360",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

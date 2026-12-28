@@ -1,5 +1,5 @@
 {
-  "name": "fieldiq-server",
+  "name": "thadam360-server",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.10",

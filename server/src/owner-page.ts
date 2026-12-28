@@ -44,8 +44,8 @@ const day=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'long'
 export async function stickerSheet(q: Q) {
   const outlets = await q.query(`SELECT code, name, town FROM outlets WHERE status <> 'closed' ORDER BY code`);
   const cards = await Promise.all(outlets.map(async (o) =>
-    `<figure>${await QRCode.toString(`fieldiq://o/${demoToken(o.code)}`, { type: 'svg', margin: 1 })}<figcaption><b>${esc(o.name)}</b><br>FieldIQ ${esc(o.code)}, ${esc(o.town)}</figcaption></figure>`));
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldIQ sample stickers</title>
+    `<figure>${await QRCode.toString(`thadam360://o/${demoToken(o.code)}`, { type: 'svg', margin: 1 })}<figcaption><b>${esc(o.name)}</b><br>${esc(o.code)}, ${esc(o.town)}</figcaption></figure>`));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thadam360 sample stickers</title>
 <style>${CSS}main{max-width:1000px}div.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:24px;margin-top:24px}figure{border:1px solid #E3E7EE;padding:16px;break-inside:avoid}</style></head>
 <body><main><h1>Sample counter stickers</h1><p class="m">Scan these with the app to check in. They work only with the sample data.</p><div class="g">${cards.join('')}</div></main></body></html>`;
 }

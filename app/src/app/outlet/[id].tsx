@@ -117,12 +117,12 @@ export default function Brief() {
           })()}
         </More>
         <More label="Shop details and dues">
-          <Row title="Type" sub={`${TYPE[o.type]}, ${o.town}`} /><Row title="Dues" sub="Not in the data yet" last />
+          <Row title="Type" sub={`${TYPE[o.type]}, ${o.town}`} /><Row title="Credit terms" sub={o.credit_days === null ? 'Not recorded' : o.credit_days === 0 ? 'Cash on delivery' : `${o.credit_days} days`} /><Row title="Dues" sub="The amount owed is not in the data" last />
         </More>
         <More label="Past visits">
           {b.recent_findings.map((f: any, i: number) => <Row key={'f' + i} eyebrow={`${f.kind === 'barrier' ? `Barrier, ${CATEGORY[f.category]}` : KIND[f.kind]}, ${dayMonth(f.visit_date)}`} title={f.text} />)}
           {(history.data?.items ?? []).map((v: any) => (
-            <Row key={v.id} title={v.at ? dayMonth(istDate(v.at)) : 'No date recorded'} sub={`${v.summary ?? 'No note'}. ${v.bdm_name ?? 'BDM not recorded'}${v.source === 'legacy' ? ', old visit log' : ''}`} onPress={v.source === 'fieldiq' && v.status === 'submitted' ? () => router.push(`/visit/${v.id}` as any) : undefined} />))}
+            <Row key={v.id} title={v.at ? dayMonth(istDate(v.at)) : 'No date recorded'} sub={`${v.summary ?? 'No note'}. ${v.bdm_name ?? 'BDM not recorded'}${v.source === 'legacy' ? ', old visit log' : ''}`} onPress={v.source === 'app' && v.status === 'submitted' ? () => router.push(`/visit/${v.id}` as any) : undefined} />))}
           {history.data?.items.length === 0 && <Empty text="Never visited." />}
         </More>
       </View>

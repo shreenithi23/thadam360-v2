@@ -4,9 +4,9 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { T } from '@/ui/kit';
 import { color, space } from '@/ui/theme';
 
-const DRAW_MS = 1800; // time to draw the logo and show the name
-const HOLD_MS = 700;  // pause before fading
-const FADE_MS = 600;  // cross-fade into the first page
+const DRAW_MS = 800; // time to draw the logo and show the name
+const HOLD_MS = 200; // pause before fading
+const FADE_MS = 250; // cross-fade into the first page
 const RING = 2 * Math.PI * 320;
 const TRAIL = 620;    // a little longer than the S-shaped path
 const USE_NATIVE = Platform.OS !== 'web';
@@ -16,6 +16,12 @@ const step = (t: number, from: number, to: number) => {
   const p = Math.min(1, Math.max(0, (t - from) / (to - from)));
   return 1 - Math.pow(1 - p, 3);
 };
+
+/** In a browser every refresh restarts the app, so the logo plays once per tab. */
+export function introSeen() {
+  if (Platform.OS !== 'web') return false;
+  try { const seen = sessionStorage.getItem('intro') === 'seen'; sessionStorage.setItem('intro', 'seen'); return seen; } catch { return false; }
+}
 
 export function Intro({ onDone }: { onDone: () => void }) {
   const [t, setT] = useState(0);
@@ -52,7 +58,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
     return () => { alive = false; cancelAnimationFrame(frame); clearTimeout(timer); };
   }, []);
 
-  const ring = step(t, 0, 900), trail = step(t, 500, 1400), dots = step(t, 1200, 1500), words = step(t, 1000, 1800);
+  const ring = step(t, 0, 400), trail = step(t, 220, 620), dots = step(t, 530, 670), words = step(t, 440, 800);
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, s.root, { opacity, transform: [{ scale }], zIndex: 100 }]}>
@@ -70,7 +76,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
               strokeDasharray={`${TRAIL} ${TRAIL}`} strokeDashoffset={TRAIL * (1 - trail)}
             />
           )}
-          <Circle cx={332} cy={692} r={62 * step(t, 350, 650)} fill={color.brand} />
+          <Circle cx={332} cy={692} r={62 * step(t, 150, 290)} fill={color.brand} />
           <Circle cx={692} cy={332} r={62 * dots} fill={color.brand} />
           <Circle cx={512} cy={512} r={76 * dots} fill={color.night} stroke={color.brand} strokeWidth={44 * dots} />
           <Circle cx={512} cy={512} r={24 * dots} fill={color.brand} />

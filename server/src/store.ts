@@ -55,7 +55,7 @@ export async function scoredOutlet(q: Q, a: Actor, id: string) {
 }
 export const outletItem = (o: ScoredOutlet) => ({
   id: o.id, code: o.code, name: o.name, type: o.type, town: o.town, territory: o.territory, lat: o.lat, lng: o.lng, status: o.status,
-  unavailable_until: o.unavailable_until, score: o.score, trend: o.billing.trend, change_pct: o.billing.change_pct,
+  unavailable_until: o.unavailable_until, score: o.score, trend: o.billing.trend, change_pct: o.billing.change_pct, average_pct: o.billing.average_pct, credit_days: o.credit_days,
   latest_month_paise: o.billing.latest, last_visit_at: o.last_visit_at, shares_location_with: o.shares_location_with,
   also_listed_as: o.also_listed_as, overruled_status: o.overruled_status,
 });

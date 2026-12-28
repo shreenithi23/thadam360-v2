@@ -10,13 +10,6 @@ import { Empty, Icon, Loading, Primary, Row, Section, T, Tag, TextButton } from 
 import { Night, Stats } from '@/ui/night';
 import { color, MARGIN, radius, space } from '@/ui/theme';
 
-function isWinBack(s: any) {
-  const status = String(s.outlet?.status ?? '').toLowerCase();
-  if (status === 'dormant' || status === 'inactive') return true;
-  const text = `${s.objective ?? ''} ${s.reason ?? ''}`.toLowerCase();
-  return /reactivat|win.?back|dormant|order again|stopped ordering/.test(text);
-}
-
 export default function Submitted() {
   const { id } = useLocalSearchParams<{ id: string }>(), router = useRouter(), inset = useSafeAreaInsets();
   const { data: v } = useApi(`/visits/${id}`), { plan } = usePlan(), { session } = useSession();
@@ -40,13 +33,13 @@ export default function Submitted() {
   }).length;
   const markedClosed = stops.filter((s) => s.state === 'unavailable').length;
   const dueTomorrow = promises.filter((c) => c.due_date === tomorrow).length;
-  const winBacks = stops.filter((s) => s.state !== 'unavailable' && isWinBack(s)).length;
+  const winBacks = stops.filter((s) => s.state === 'visited' && s.outlet.trend === 'dormant').length;
 
   const outcomes = [
     { icon: CalendarCheck, label: `${plural(followUpsToday, 'follow-up')} scheduled`, tone: color.brandInverse },
-    { icon: Store, label: `${plural(markedClosed, 'outlet')} marked closed`, tone: color.nightMuted },
+    { icon: Store, label: `${plural(markedClosed, 'outlet')} marked unavailable`, tone: color.nightMuted },
     { icon: Clock, label: `${plural(dueTomorrow, 'promise')} due tomorrow`, tone: '#FCD34D' },
-    { icon: TrendingUp, label: `${plural(winBacks, 'win-back opportunity', 'win-back opportunities')} in progress`, tone: '#6EE7B7' },
+    { icon: TrendingUp, label: `${plural(winBacks, 'shop')} visited that had stopped buying`, tone: '#6EE7B7' },
   ];
 
   return (
@@ -81,7 +74,7 @@ export default function Submitted() {
         </Night>
         <View style={{ padding: MARGIN }}>
           <Section first title="Now on record" right={k && k.status !== 'expired' ? <Tag label={ACK[k.status]} tone={k.status === 'acknowledged' ? 'positive' : 'warning'} /> : <Tag label="Not confirmed" />}>
-            {v.commitments.map((c: any, i: number) => { const d = dueText(c); return <Row key={c.id} last={i === v.commitments.length - 1} eyebrow={d.text} eyebrowTone={d.tone} title={c.description} sub={c.due_date ? 'Reminder at 9:00 the day before' : 'Set a date from the Promises tab'} onPress={() => router.push(`/promise/${c.id}` as any)} />; })}
+            {v.commitments.map((c: any, i: number) => { const d = dueText(c); return <Row key={c.id} last={i === v.commitments.length - 1} eyebrow={d.text} eyebrowTone={d.tone} title={c.description} sub={c.due_date ? 'Kept in the Promises tab until it is done' : 'Set a date from the Promises tab'} onPress={() => router.push(`/promise/${c.id}` as any)} />; })}
             {!v.commitments.length && <Empty text="No promises came out of this visit." />}
           </Section>
         </View>

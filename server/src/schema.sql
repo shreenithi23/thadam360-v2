@@ -1,4 +1,4 @@
--- FieldIQ schema. Text ids with a prefix, UTC timestamps, money in whole paise.
+-- Thadam360 schema. Text ids with a prefix, UTC timestamps, money in whole paise.
 CREATE TABLE IF NOT EXISTS bdms (
   id text PRIMARY KEY, code text NOT NULL UNIQUE, name text NOT NULL, territory text NOT NULL,
   pin_hash text NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS outlets (
 ALTER TABLE outlets ADD COLUMN IF NOT EXISTS also_listed_as jsonb NOT NULL DEFAULT '[]';
 -- What the outlet master said, kept only when billing overruled it.
 ALTER TABLE outlets ADD COLUMN IF NOT EXISTS overruled_status text;
+-- 0 is cash on delivery. NULL means the outlet master did not say.
+ALTER TABLE outlets ADD COLUMN IF NOT EXISTS credit_days integer;
 CREATE INDEX IF NOT EXISTS outlets_territory ON outlets(territory);
 
 CREATE TABLE IF NOT EXISTS outlet_qr_tokens (

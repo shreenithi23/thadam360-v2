@@ -29,7 +29,7 @@ const addException = (list: string[], name: string) => (list.includes(name) ? li
 export async function buildChecklist(q: Q, v: Row) {
   const o = (await scoredOutlets(q, v.territory)).find((x) => x.id === v.outlet_id)!;
   const barrier = await lastBarrier(q, o.id, v.id);
-  const items = checklist({ billing: o.billing, type: o.type, commitments: o.commitments as any, lastBarrier: barrier }, today());
+  const items = checklist({ billing: o.billing, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: barrier }, today());
   for (const [i, it] of items.entries()) {
     await q.query(
       `INSERT INTO checklist_items (id, visit_id, position, topic, prompt, why, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT DO NOTHING`,
@@ -81,8 +81,8 @@ export function visitRoutes(route: Route) {
       return visitItem(await visitFor(q, actor, id));
     }
 
-    // The printed sticker holds fieldiq://o/<token>; accept either form.
-    const token = body.qr_token ? String(body.qr_token).trim().replace(/^fieldiq:\/\/o\//, '') : null;
+    // The printed sticker holds thadam360://o/<token>; accept either form.
+    const token = body.qr_token ? String(body.qr_token).trim().replace(/^[a-z0-9]+:\/\/o\//, '') : null;
     let qr = 'not_scanned', outletId: string | null = body.outlet_id ?? null;
     if (token) {
       const [t] = await q.query('SELECT * FROM outlet_qr_tokens WHERE token_hash = $1', [sha256(token)]);
@@ -209,7 +209,7 @@ export function visitRoutes(route: Route) {
       return { note_id: n.id, transcription_status: n.transcription_status, message: 'Speech-to-text is not connected. Type the note instead.' };
     }
 
-    const tmpPath = path.join(os.tmpdir(), `fieldiq-audio-${newId('aud')}${ext}`);
+    const tmpPath = path.join(os.tmpdir(), `thadam360-audio-${newId('aud')}${ext}`);
     try {
       await fs.promises.writeFile(tmpPath, audioBuf);
       const client = new SarvamAIClient({ apiSubscriptionKey: apiKey });

@@ -30,6 +30,14 @@ describe('the supplied files', () => {
     const [{ n }] = await db.query(`SELECT count(*) AS n FROM legacy_visits WHERE outlet_id = 'out_OA0169'`);
     expect(n).toBe(25);
   });
+  it('reads every way the file writes credit terms', async () => {
+    const rows = await db.query('SELECT credit_days, count(*) > 0 AS some FROM outlets GROUP BY 1 ORDER BY 1 NULLS LAST');
+    expect(rows.map((r) => r.credit_days)).toEqual([0, 15, 30, 45, null]);
+  });
+  it('holds no phone numbers', () => {
+    const { bdms, outlets } = readFiles(SUPPLIED_DIR);
+    for (const r of [...bdms, ...outlets]) for (const [k, v] of Object.entries(r)) if (!/itude/.test(k)) expect(v).not.toMatch(/\d{10}/);
+  });
   it('adds the two rows together when both billed', async () => {
     const [{ amount_paise }] = await db.query(`SELECT amount_paise FROM billing_monthly WHERE outlet_id = 'out_OA0492' AND month = '2026-07'`);
     expect(amount_paise).toBe((868_000 + 903_000) * 100);

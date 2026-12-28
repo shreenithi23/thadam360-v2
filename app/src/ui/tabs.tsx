@@ -44,6 +44,9 @@ const s = StyleSheet.create({
     bottom: 0,
   },
   bar: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     flexDirection: 'row',
     borderRadius: radius.pill,
     padding: 6,

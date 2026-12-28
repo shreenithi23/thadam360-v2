@@ -49,9 +49,9 @@ export function outletRoutes(route: Route) {
       `SELECT f.kind, f.category, f.text, v.checkin_at FROM findings f JOIN visits v ON v.id = f.visit_id
        WHERE v.outlet_id = $1 AND v.status = 'submitted' AND f.state = 'confirmed' ORDER BY v.checkin_at DESC, f.position LIMIT 5`, [o.id]);
     const [v] = await q.query(
-      `SELECT v.id, v.checkin_at AS at, 'fieldiq' AS source, n.text AS summary FROM visits v LEFT JOIN visit_notes n ON n.visit_id = v.id WHERE v.outlet_id = $1
+      `SELECT v.id, v.checkin_at AS at, 'app' AS source, n.text AS summary FROM visits v LEFT JOIN visit_notes n ON n.visit_id = v.id WHERE v.outlet_id = $1
        UNION ALL SELECT id, visited_at, 'legacy', notes FROM legacy_visits WHERE outlet_id = $1 AND visited_at IS NOT NULL ORDER BY at DESC LIMIT 1`, [o.id]);
-    const talk = checklist({ billing: b, type: o.type, commitments: o.commitments as any, lastBarrier: await lastBarrier(q, o.id) }, today());
+    const talk = checklist({ billing: b, type: o.type, creditDays: o.credit_days, commitments: o.commitments as any, lastBarrier: await lastBarrier(q, o.id) }, today());
     const w = stopWording(o);
     return {
       outlet: { ...outletItem(o), profile: `${TYPE_NAMES[o.type]} in ${o.town}` },
@@ -72,7 +72,7 @@ export function outletRoutes(route: Route) {
   route('GET', '/outlets/:id/visits', 'any', async ({ q, actor, params, query }) => {
     await outletFor(q, actor, params.id);
     const rows = await q.query(
-      `SELECT v.id, v.checkin_at AS at, 'fieldiq' AS source, b.name AS bdm_name, n.text AS summary, v.status, NULL::text[] AS anomaly_flags
+      `SELECT v.id, v.checkin_at AS at, 'app' AS source, b.name AS bdm_name, n.text AS summary, v.status, NULL::text[] AS anomaly_flags
          FROM visits v JOIN bdms b ON b.id = v.bdm_id LEFT JOIN visit_notes n ON n.visit_id = v.id WHERE v.outlet_id = $1
        UNION ALL SELECT l.id, l.visited_at, 'legacy', b.name, l.notes, NULL, l.anomaly_flags
          FROM legacy_visits l LEFT JOIN bdms b ON b.id = l.bdm_id WHERE l.outlet_id = $1

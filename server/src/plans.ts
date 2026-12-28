@@ -53,7 +53,7 @@ export async function planView(q: Q, p: Row) {
     return {
       id: s.id, position: s.position, state: s.state, origin: s.origin,
       outlet: { id: s.outlet_id, name: s.name, code: s.code, type: s.type, lat: s.lat, lng: s.lng, shares_location_with: s.shares_location_with,
-        trend: o?.billing.trend, change_pct: o?.billing.change_pct, last_visit_at: o?.last_visit_at ?? null },
+        trend: o?.billing.trend, change_pct: o?.billing.change_pct, average_pct: o?.billing.average_pct, last_visit_at: o?.last_visit_at ?? null },
       score: s.score, score_breakdown: s.score_breakdown, objective: s.objective, reason: s.reason,
       distance_from_previous_m: gap, urgent: s.urgent,
       visit: s.visit_id ? { id: s.visit_id, status: s.visit_status, checkin_at: s.visit_checkin_at } : null,

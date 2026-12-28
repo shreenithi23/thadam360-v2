@@ -308,7 +308,7 @@ export function managerRoutes(route: Route) {
     await q.query('INSERT INTO outlet_qr_tokens (id, outlet_id, token_hash, issued_at) VALUES ($1,$2,$3,$4)', [qrtId, id, sha256(token), at]);
     await audit(q, actor, 'outlet', id, 'create', { new: { code, name, type: body.type, town, territory, qr_token: qrtId } });
     c.status(201);
-    return { outlet, token, qr_payload: `fieldiq://o/${token}`, issued_at: at };
+    return { outlet, token, qr_payload: `thadam360://o/${token}`, issued_at: at };
   }, { secret: true });
 
   route('GET', '/dashboard/digest', 'manager', async ({ q, query }) => {
@@ -374,7 +374,7 @@ export function managerRoutes(route: Route) {
     const id = newId('qrt');
     await q.query('INSERT INTO outlet_qr_tokens (id, outlet_id, token_hash, issued_at) VALUES ($1,$2,$3,$4)', [id, o.id, sha256(token), at]);
     await audit(q, actor, 'outlet', o.id, 'update', { field: 'qr_token', old: old[0]?.id ?? null, new: id });
-    return { token, qr_payload: `fieldiq://o/${token}`, issued_at: at };
+    return { token, qr_payload: `thadam360://o/${token}`, issued_at: at };
   }, { secret: true });
 
   route('GET', '/admin/config', 'manager', async ({ q }) => Object.fromEntries((await q.query('SELECT key, value FROM config ORDER BY key')).map((r) => [r.key, r.value])));

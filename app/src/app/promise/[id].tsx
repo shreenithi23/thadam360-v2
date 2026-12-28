@@ -45,7 +45,7 @@ export default function Promise_() {
         <More label="History" open>
           {(log.data?.items ?? []).filter((h: any) => h.field !== 'reschedule_count').map((h: any, i: number) => <Row key={i} title={line(h)} sub={h.reason ? `${h.reason}. ${h.actor_type === 'manager' ? 'By the manager' : 'By the BDM'}, ${clock(h.at)}` : undefined} left={<T v="mono" c={color.slate}>{shortDay(istDate(h.at))}</T>} />)}
         </More>
-        <More label="Reminders">{c.reminders.map((r: any, i: number) => <Row key={i} title={{ due_tomorrow: 'Due tomorrow', overdue: 'Late', escalated: 'Escalated' }[r.kind as 'overdue']} sub={`${dayMonth(istDate(r.scheduled_for))}, ${clock(r.scheduled_for)}. ${r.sent_at ? 'Logged' : 'Not sent yet'}`} />)}{!c.reminders.length && <T c={color.slate}>None. A reminder needs a due date after today.</T>}</More>
+        <More label="Reminder log">{c.reminders.map((r: any, i: number) => <Row key={i} title={{ due_tomorrow: 'Due tomorrow', overdue: 'Late', escalated: 'Escalated' }[r.kind as 'overdue']} sub={`${dayMonth(istDate(r.scheduled_for))}, ${clock(r.scheduled_for)}. ${r.sent_at ? 'Logged' : 'Not due yet'}`} />)}{!c.reminders.length && <T c={color.slate}>None. The app logs reminders here and does not send them.</T>}</More>
         {open && <More label="Other changes"><View style={{ gap: space.x1 }}>
           <Secondary label={c.status === 'open' ? 'Mark as started' : 'Move back to open'} disabled={busy} onPress={() => save({ status: c.status === 'open' ? 'in_progress' : 'open', reason: 'Status update' })} />
           <Secondary label="Cancel this promise" onPress={() => show('cancel')} />

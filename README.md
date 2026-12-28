@@ -38,7 +38,7 @@ Sign in as `BDM002`, open **Outlets** and search `OA0812`. The app opens `OA0169
 
 ## What is real and what is not
 
-Outlets, BDMs, billing and past visits come from the four supplied files, in `server/seed/`. The import stops if any row goes missing or the billing total does not match.
+Outlets, BDMs, billing and past visits come from the four supplied files, in `server/seed/`. I removed the phone number columns, because the app does not use them and this is a code repository. The import stops if any row goes missing or the billing total does not match.
 
 **Made up:** six visits on 31 July 2026 (Chennai, Vellore and Thanjavur), so the manager screens are not empty. Each note starts with "Example visit".
 
@@ -50,12 +50,13 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 - **Evidence has levels.** Sticker and location agree: proven. One of them: partly proven. Neither: self-reported. A location the phone reports as fake never counts. The app flags visits for review and does not accuse anyone.
 - **A BDM covers the outlets in their territory's town.** Spellings such as Mdu, Cbe and Nellai are merged.
 - **Outlet types.** The four types in the file become three checklists: General Trade, Mobile Specialist, and Premium Reseller with Multi-Yard.
+- **Every visit ends with money and the next order.** If the checklist is full, older follow-ups drop off before these two do.
 - **Billing beats the status column.** 24 outlets are marked Inactive but billed ₹3.4 crore between them in July. They stay in the plan, and the manager sees the list. An Inactive outlet with no July billing is treated as closed. Dormant, Hold and blank stay in the plan.
 - **23 shops are in the outlet master twice.** Rows count as one shop only when the name (ignoring capitals, spaces and "- Branch"), town, owner, onboarding date and coordinates all agree. The first code is kept, and billing and visits are added together. The app shows the other code, and the manager sees every merge.
 
 ## What I left out
 
-- **Dues.** The files have credit days but no outstanding amounts, so the app says dues are not in the data and does not guess.
+- **Amounts owed.** The files have credit terms but no outstanding amounts. The checklist asks about payment at shops that buy on credit, shows the credit days, and does not guess a figure. Cash on delivery shops are not asked.
 - **A weekly beat.** The plan covers one day.
 - **Taking the order.** The visit records what was agreed. It does not create an order.
 - **Push reminders.** They are logged, not sent.
@@ -71,7 +72,7 @@ The supplied data ends on 31 July 2026, so the app's calendar starts there. Once
 ## What I would do next
 
 1. Let the manager confirm or undo a merge.
-2. Add a collections item to the checklist once outstanding amounts are available.
+2. Show the amount owed next to the payment question, once that data is available.
 3. Draft findings from Tamil notes.
 4. Detect weekly visits that never lead to billing.
 5. Plan a week, not a day.
