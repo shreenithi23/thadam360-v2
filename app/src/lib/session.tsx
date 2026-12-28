@@ -12,6 +12,8 @@ const vault = Platform.OS === 'web'
 
 /** In development the API runs on the same computer as Metro, so guess that address. */
 function guessBase() {
+  // `npm start` in the top folder serves the app and the API from one address.
+  if (process.env.EXPO_PUBLIC_API_URL === 'same-origin') return globalThis.location?.origin ?? '';
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
   const host = Platform.OS === 'web' ? globalThis.location?.hostname : Constants.expoConfig?.hostUri?.split(':')[0];
   return host ? `http://${host}:4000` : '';

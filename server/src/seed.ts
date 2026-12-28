@@ -1,5 +1,5 @@
-// Sample data: 3 BDMs and 36 made-up outlets, with the awkward cases built in.
-// Nothing here is real. Load the four CSVs instead for a real pilot.
+// Test data: 3 BDMs and 36 made-up outlets, with the awkward cases built in.
+// Only the tests use it. The app itself starts on the supplied CSV files.
 import { addDays, iso, istInstant, now, setOffsetDays, offsetFor, today } from './clock.ts';
 import { createCommitment, JOBS } from './commitments.ts';
 import type { Db, Q } from './db.ts';
@@ -71,6 +71,39 @@ export async function seedConfig(q: Q, demo: boolean) {
   for (const [k, v] of Object.entries(rows)) await q.query('INSERT INTO config (key, value) VALUES ($1,$2) ON CONFLICT DO NOTHING', [k, JSON.stringify(v)]);
 }
 
+/** Writes finished visits from earlier today. They never start before midnight or end after now. */
+export function visitMaker(q: Q) {
+  const sinceMidnight = Math.max(6, (now().getTime() - istInstant(today(), '00:00').getTime()) / 60_000);
+  const ago = (minutes: number) => new Date(now().getTime() - Math.min(minutes, sinceMidnight * (minutes / 200)) * 60_000);
+  return async (b: { id: string; name: string }, outlet: string, start: number, end: number, e: { qr?: string; gps?: number; acc?: number; ack?: string; ex?: string[] },
+    note: string, list: { kind: string; category?: string; text: string; owner?: string; due?: string }[]) => {
+    const actor = { role: 'bdm' as const, id: b.id };
+    const id = `vis_${outlet.replace(/\D/g, '').padStart(8, '0')}-0000-4000-8000-000000000001`;
+    const [o] = await q.query('SELECT * FROM outlets WHERE id = $1', [outlet]);
+    const [s] = await q.query(`SELECT id FROM plan_stops WHERE outlet_id = $1`, [outlet]);
+    const gps = e.gps === undefined ? null : { lat: o.lat + e.gps / 111_195, lng: o.lng, accuracy_m: e.acc ?? 12 };
+    const g = gpsEvidence(gps, o as any, DEFAULTS.gps_thresholds), from = ago(start), to = ago(end);
+    await q.query(
+      `INSERT INTO visits (id, bdm_id, outlet_id, plan_stop_id, status, checkin_at, checkout_at, duration_seconds, qr_result, gps_lat, gps_lng, gps_accuracy_m, gps_result, gps_distance_m, gps_is_mock, exceptions, submitted_at, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,'submitted',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$6,$5,$6)`,
+      [id, b.id, outlet, s?.id ?? null, iso(from), iso(to), Math.round((+to - +from) / 1000), e.qr ?? 'match', gps?.lat ?? null, gps?.lng ?? null, gps?.accuracy_m ?? null, g.result, g.distance, gps ? false : null, e.ex ?? []]);
+    await buildChecklist(q, { id, outlet_id: outlet, territory: o.territory });
+    await q.query(`UPDATE checklist_items SET status = 'done' WHERE visit_id = $1`, [id]);
+    await q.query(`INSERT INTO visit_notes (id, visit_id, source, language, text, created_at, updated_at) VALUES ($1,$2,'typed','en',$3,$4,$4)`, [newId('not'), id, note, iso(to)]);
+    const rows: any[] = [];
+    for (const [i, f] of list.entries()) {
+      const fid = newId('fnd');
+      rows.push({ ...f, due_date: f.due ?? null, state: 'confirmed' });
+      await q.query(`INSERT INTO findings (id, visit_id, position, kind, category, text, owner, due_date, certainty, state, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'confirmed','confirmed',$9,$9)`,
+        [fid, id, i + 1, f.kind, f.category ?? null, f.text, f.owner ?? null, f.due ?? null, iso(to)]);
+      if (f.kind !== 'barrier') await createCommitment(q, actor, { outlet_id: outlet, visit_id: id, finding_id: fid, responsible_type: f.owner ?? null, responsible_name: f.owner === 'bdm' ? b.name : null, description: f.text, due_date: f.due ?? null, at: iso(to) });
+    }
+    if (e.ack) await q.query(`INSERT INTO acknowledgments (id, visit_id, channel, expires_at, status, summary, responder_name, responded_at, created_at) VALUES ($1,$2,'assisted',$3,$4,$5,'Owner',$3,$3)`, [newId('ack'), id, iso(to), e.ack, JSON.stringify(ownerSummary(rows))]);
+    if (s) await q.query(`UPDATE plan_stops SET state = 'visited' WHERE id = $1`, [s.id]);
+    await audit(q, actor, 'visit', id, 'status_change', { field: 'status', old: 'checked_out', new: 'submitted' });
+  };
+}
+
 export async function seedDemo(db: Db) {
   setOffsetDays(offsetFor(DEMO_DATE));
   await db.tx(async (q) => {
@@ -113,35 +146,7 @@ export async function seedDemo(db: Db) {
 
     for (const [c, name, territory] of BDMS) await makePlan(q, { id: `bdm_${c}`, name, territory }, today());
 
-    // A few visits from earlier today. They never start before midnight or end after now.
-    const sinceMidnight = Math.max(6, (now().getTime() - istInstant(today(), '00:00').getTime()) / 60_000);
-    const ago = (minutes: number) => new Date(now().getTime() - Math.min(minutes, sinceMidnight * (minutes / 200)) * 60_000);
-    const visit = async (n: number, outlet: string, start: number, end: number, e: { qr?: string; gps?: number; acc?: number; ack?: string; ex?: string[] },
-      note: string, list: { kind: string; category?: string; text: string; owner?: string; due?: string }[]) => {
-      const id = `vis_${outlet.slice(4).padStart(8, '0')}-0000-4000-8000-000000000001`;
-      const [o] = await q.query('SELECT * FROM outlets WHERE id = $1', [outlet]);
-      const [s] = await q.query(`SELECT id FROM plan_stops WHERE outlet_id = $1`, [outlet]);
-      const gps = e.gps === undefined ? null : { lat: o.lat + e.gps / 111_195, lng: o.lng, accuracy_m: e.acc ?? 12 };
-      const g = gpsEvidence(gps, o as any, DEFAULTS.gps_thresholds), a = ago(start), b = ago(end);
-      await q.query(
-        `INSERT INTO visits (id, bdm_id, outlet_id, plan_stop_id, status, checkin_at, checkout_at, duration_seconds, qr_result, gps_lat, gps_lng, gps_accuracy_m, gps_result, gps_distance_m, gps_is_mock, exceptions, submitted_at, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,'submitted',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$6,$5,$6)`,
-        [id, `bdm_BDM0${n}`, outlet, s?.id ?? null, iso(a), iso(b), Math.round((+b - +a) / 1000), e.qr ?? 'match', gps?.lat ?? null, gps?.lng ?? null, gps?.accuracy_m ?? null, g.result, g.distance, gps ? false : null, e.ex ?? []]);
-      await buildChecklist(q, { id, outlet_id: outlet, territory: o.territory });
-      await q.query(`UPDATE checklist_items SET status = 'done' WHERE visit_id = $1`, [id]);
-      await q.query(`INSERT INTO visit_notes (id, visit_id, source, language, text, created_at, updated_at) VALUES ($1,$2,'typed','en',$3,$4,$4)`, [newId('not'), id, note, iso(b)]);
-      const rows: any[] = [];
-      for (const [i, f] of list.entries()) {
-        const fid = newId('fnd');
-        rows.push({ ...f, due_date: f.due ?? null, state: 'confirmed' });
-        await q.query(`INSERT INTO findings (id, visit_id, position, kind, category, text, owner, due_date, certainty, state, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'confirmed','confirmed',$9,$9)`,
-          [fid, id, i + 1, f.kind, f.category ?? null, f.text, f.owner ?? null, f.due ?? null, iso(b)]);
-        if (f.kind !== 'barrier') await createCommitment(q, bdm(n), { outlet_id: outlet, visit_id: id, finding_id: fid, responsible_type: f.owner ?? null, responsible_name: f.owner === 'bdm' ? BDMS[n - 1][1] : null, description: f.text, due_date: f.due ?? null, at: iso(b) });
-      }
-      if (e.ack) await q.query(`INSERT INTO acknowledgments (id, visit_id, channel, expires_at, status, summary, responder_name, responded_at, created_at) VALUES ($1,$2,'assisted',$3,$4,$5,'Owner',$3,$3)`, [newId('ack'), id, iso(b), e.ack, JSON.stringify(ownerSummary(rows))]);
-      if (s) await q.query(`UPDATE plan_stops SET state = 'visited' WHERE id = $1`, [s.id]);
-      await audit(q, bdm(n), 'visit', id, 'status_change', { field: 'status', old: 'checked_out', new: 'submitted' });
-    };
+    const make = visitMaker(q), visit = (n: number, ...rest: any[]) => (make as any)({ id: `bdm_BDM0${n}`, name: BDMS[n - 1][1] }, ...rest);
     await visit(1, 'out_1005', 180, 145, { gps: 9, ack: 'acknowledged' }, 'Owner moved to another distributor for faster delivery. Demo units confirmed.', [{ kind: 'barrier', category: 'service', text: 'Another distributor delivers faster' }, { kind: 'required_action', text: 'Share the next-day delivery schedule', owner: 'bdm', due: addDays(today(), 4) }]);
     await visit(1, 'out_1006', 120, 90, { gps: 14, ack: 'acknowledged' }, 'Stock plan agreed for August.', [{ kind: 'required_action', text: 'Confirm the August stock plan by phone', owner: 'bdm' }]);
     await visit(2, 'out_1013', 170, 140, { gps: 7, ack: 'acknowledged' }, 'Credit limit reached so no order this month.', [{ kind: 'barrier', category: 'credit', text: 'Credit limit reached' }]);

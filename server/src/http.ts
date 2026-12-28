@@ -31,10 +31,12 @@ const CONFLICTS: Record<string, () => ApiError> = {
   one_outlet_per_plan: () => new ApiError(409, 'duplicate', 'That outlet is already in the plan'),
 };
 
-export function setupErrors(app: FastifyInstance) {
+export function setupErrors(app: FastifyInstance, web = false) {
   app.decorateRequest('rid', '');
   app.addHook('onRequest', async (req) => { (req as any).rid = 'req_' + randomBytes(4).toString('hex'); });
-  app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'not_found', message: 'No such route', request_id: (req as any).rid } }));
+  app.setNotFoundHandler((req, reply) => web && req.method === 'GET' && !req.url.startsWith('/api/') && req.headers.accept?.includes('text/html')
+    ? (reply as any).sendFile('index.html') // A screen of the web app, opened by its address.
+    : reply.status(404).send({ error: { code: 'not_found', message: 'No such route', request_id: (req as any).rid } }));
   app.setErrorHandler((err: any, req, reply) => {
     let e = err as ApiError;
     if (!(err instanceof ApiError)) {

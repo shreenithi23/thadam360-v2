@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { managerDigest } from '../ai.ts';
-import { addDays, daysBetween, iso, istDate, now, today } from '../clock.ts';
+import { addDays, daysBetween, isDemoClock, iso, istDate, monthName, now, today } from '../clock.ts';
 import { JOBS, scheduleReminder } from '../commitments.ts';
 import type { Q } from '../db.ts';
 import { Limiter, tooMany, type Ctx, type Route } from '../http.ts';
 import { metres } from '../rules.ts';
-import { COMMITMENT_SQL, commitmentItem, evidence, scoredOutlets, seesCommitment } from '../store.ts';
-import { ApiError, audit, date, failed, hashPin, invalidState, isDate, newId, newToken, notFound, oneOf, page, pinMatches, rule, sha256, str, validate } from '../util.ts';
+import { COMMITMENT_SQL, commitmentItem, evidence, scoredOutlets, seesCommitment, settings } from '../store.ts';
+import { ApiError, audit, date, failed, hashPin, invalidState, isDate, newId, newToken, notFound, oneOf, page, pinMatches, rule, rupees, sha256, str, validate } from '../util.ts';
 
 const wrongSignIn = () => new ApiError(401, 'invalid_credentials', 'That code or PIN is not right');
 const DUMMY = hashPin('0000');
@@ -130,8 +130,15 @@ export function managerRoutes(route: Route) {
   };
   const IST = `(v.checkin_at AT TIME ZONE 'Asia/Kolkata')::date`;
 
+  /** The day asked for, else today. The sample data's day passes, so there the last day with visits stands in. */
+  const dayOr = async (q: Q, asked: string | null) => {
+    if (asked || !isDemoClock()) return asked ?? today();
+    const [r] = await q.query(`SELECT max(${IST}) AS d FROM visits v WHERE ${IST} <= $1::date`, [today()]);
+    return (r?.d as string | null) ?? today();
+  };
+
   route('GET', '/dashboard/today', 'manager', async ({ q, query }) => {
-    const d = day(query) ?? today();
+    const d = await dayOr(q, day(query));
     const bdms = await q.query('SELECT id, code, name, territory FROM bdms WHERE active ORDER BY code');
     const visits = await q.query(`SELECT v.id, v.bdm_id, v.status FROM visits v WHERE ${IST} = $1::date ORDER BY v.checkin_at`, [d]);
     const stops = await q.query(`SELECT p.bdm_id, count(*) AS n FROM plan_stops s JOIN plans p ON p.id = s.plan_id WHERE p.plan_date = $1 AND s.state IN ('pending','visited') GROUP BY 1`, [d]);
@@ -144,14 +151,16 @@ export function managerRoutes(route: Route) {
   });
 
   route('GET', '/dashboard/evidence', 'manager', async ({ q, query }) => {
+    const d = await dayOr(q, day(query));
     if (query.label && !['corroborated', 'partial', 'self_reported'].includes(query.label)) failed([{ field: 'label', rule: 'one_of', message: 'is not a known label' }]);
     const rows = await q.query(
       `SELECT v.*, o.name AS outlet_name, o.shares_location_with, b.name AS bdm_name, b.code AS bdm_code,
          (SELECT count(*) FROM findings f WHERE f.visit_id = v.id AND f.state = 'confirmed') AS findings_count, k.status AS ack_status, k.channel AS ack_channel
        FROM visits v JOIN outlets o ON o.id = v.outlet_id JOIN bdms b ON b.id = v.bdm_id
        LEFT JOIN LATERAL (SELECT status, channel FROM acknowledgments k WHERE k.visit_id = v.id ORDER BY created_at DESC LIMIT 1) k ON true
-       WHERE ${IST} = $1::date AND ($2::text IS NULL OR v.bdm_id = $2) ORDER BY v.checkin_at DESC`, [day(query) ?? today(), query.bdm_id ?? null]);
+       WHERE ${IST} = $1::date AND ($2::text IS NULL OR v.bdm_id = $2) ORDER BY v.checkin_at DESC`, [d, query.bdm_id ?? null]);
     return {
+      date: d,
       items: rows.map((v) => ({
         visit_id: v.id, status: v.status, outlet: { id: v.outlet_id, name: v.outlet_name }, bdm: { id: v.bdm_id, code: v.bdm_code, name: v.bdm_name }, ...evidence(v),
         checkin_at: v.checkin_at, checkout_at: v.checkout_at, duration_seconds: v.duration_seconds, findings_count: v.findings_count,
@@ -192,6 +201,15 @@ export function managerRoutes(route: Route) {
   route('GET', '/dashboard/anomalies', 'manager', async ({ q, query }) => {
     const items: any[] = [];
     const add = (type: string, text: string, ids: object) => items.push({ type, label: 'for review', text, ...ids });
+    const latest = (await settings(q)).as_of_date.slice(0, 7);
+    const master = await q.query(
+      `SELECT o.id, o.code, o.name, o.town, o.also_listed_as, o.overruled_status, COALESCE(b.amount_paise, 0) AS latest
+       FROM outlets o LEFT JOIN billing_monthly b ON b.outlet_id = o.id AND b.month = $1
+       WHERE o.overruled_status IS NOT NULL OR o.also_listed_as <> '[]'::jsonb ORDER BY latest DESC, o.code`, [latest]);
+    for (const o of master) {
+      if (o.overruled_status) add('status_conflict', `${o.name} (${o.code}, ${o.town}) is marked ${o.overruled_status} but billed ${rupees(o.latest)} in ${monthName(latest)}. Kept in the plan.`, { outlet_ids: [o.id] });
+      if (o.also_listed_as.length) add('merged_outlet', `${o.name} (${o.town}): ${[o, ...o.also_listed_as].map((x: any) => x.code).join(' and ')} have the same name, owner and onboarding date. Counted as one shop.`, { outlet_ids: [o.id] });
+    }
     const old = await q.query(
       `SELECT l.*, o.name AS outlet_name, o.code AS outlet_code, o.territory AS outlet_territory, b.territory AS bdm_territory, b.code AS bdm_code
        FROM legacy_visits l LEFT JOIN outlets o ON o.id = l.outlet_id LEFT JOIN bdms b ON b.id = l.bdm_id ORDER BY l.visited_at DESC NULLS LAST, l.id`);
@@ -294,7 +312,7 @@ export function managerRoutes(route: Route) {
   }, { secret: true });
 
   route('GET', '/dashboard/digest', 'manager', async ({ q, query }) => {
-    const d = isDate(query.date) ? query.date : today();
+    const d = await dayOr(q, isDate(query.date) ? query.date : null);
     const bdms = await q.query('SELECT id, name, territory FROM bdms WHERE active ORDER BY code');
     const visits = await q.query(`SELECT v.id, v.bdm_id, v.status, v.qr_result, v.gps_result, v.gps_is_mock, v.exceptions, v.duration_seconds FROM visits v WHERE ${IST} = $1::date`, [d]);
     const plans = await q.query(`SELECT p.bdm_id, count(s.id) AS planned FROM plans p JOIN plan_stops s ON s.plan_id = p.id AND s.state <> 'removed' WHERE p.plan_date = $1::date GROUP BY p.bdm_id`, [d]);

@@ -1,0 +1,13 @@
+{
+  "name": "thadam360-run",
+  "private": true,
+  "description": "npm start installs, builds and runs the app and its server on one address",
+  "scripts": {
+    "start": "node start.mjs",
+    "reset": "npm --prefix server run reset",
+    "test": "npm --prefix server test"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
+}

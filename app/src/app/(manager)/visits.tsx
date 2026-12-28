@@ -15,9 +15,11 @@ export default function Visits() {
   useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
-  const [day, setDay] = useState(today());
+  const [picked, setDay] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const { data, error, loading, reload } = useApi(`/dashboard/evidence?date=${day}`);
+  const { data, error, loading, reload } = useApi(`/dashboard/evidence${picked ? `?date=${picked}` : ''}`);
+  // Until a day is picked, the server chooses it: today, or the last day with visits in the sample data.
+  const day: string = picked ?? data?.date ?? today();
   const items: any[] = data?.items ?? [];
   const look = items.filter((v) => v.label !== 'corroborated' || v.exceptions.length || v.acknowledgment_status === 'disputed');
   const fine = items.filter((v) => !look.includes(v));

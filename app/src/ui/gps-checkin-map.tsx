@@ -1,17 +1,18 @@
-import { ShieldCheck } from 'lucide-react-native';
 import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { Icon, T } from '@/ui/kit';
-import { color, radius, space } from '@/ui/theme';
+import { T } from '@/ui/kit';
+import { color, radius } from '@/ui/theme';
 
+/** Only what the server measured. Nothing here has a default, so the map can't show a reading nobody took. */
 export type GpsCheckinMapProps = {
-  shopName?: string;
-  distanceM?: number;
-  accuracyM?: number;
+  shopName: string;
+  result: 'match' | 'weak' | 'far' | 'no_gps' | 'no_outlet_location';
+  distanceM: number | null;
+  accuracyM: number | null;
   zoneRadiusM?: number;
-  verdictTitle?: string;
-  verdictSubtitle?: string;
 };
+
+const far = (m: number) => (m < 1000 ? `${Math.round(m)} M` : `${(m / 1000).toFixed(1)} KM`);
 
 const CSS = `
 .t360-gps-wrap {
@@ -201,43 +202,6 @@ const CSS = `
   animation: t360-pop-in 0.35s ease 1.6s forwards;
 }
 
-.t360-verdict {
-  margin-top: 12px;
-  background: #0E1712;
-  border: 1px solid rgba(163, 230, 53, 0.32);
-  border-radius: 18px;
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  opacity: 0;
-  transform: translateY(18px);
-  animation: t360-slide-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) 3.1s forwards;
-  box-shadow: 0 10px 24px rgba(14, 23, 18, 0.22);
-}
-.t360-verdict-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: #A3E635;
-  color: #0D1510;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.t360-verdict-title {
-  color: #FFFFFF;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.t360-verdict-sub {
-  color: #99B0A2;
-  font-size: 13px;
-  line-height: 18px;
-}
-
 @keyframes t360-zoom {
   from { transform: translate(-18px, 14px) scale(1.45); opacity: 0.3; }
   to { transform: translate(0, 0) scale(1); opacity: 1; }
@@ -298,15 +262,11 @@ const CSS = `
   from { opacity: 0; transform: scale(0.86) translateY(4px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
-@keyframes t360-slide-up {
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .t360-gps-svg, .t360-road, .t360-bldg, .t360-dot, .t360-geofence,
   .t360-pin, .t360-trail, .t360-user-motion, .t360-radar, .t360-ripple,
   .t360-center-pulse, .t360-halo, .t360-link-line, .t360-located,
-  .t360-shop-label, .t360-you-label, .t360-zone, .t360-verdict {
+  .t360-shop-label, .t360-you-label, .t360-zone {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -317,14 +277,12 @@ const CSS = `
 }
 `;
 
-export function GpsCheckinMap({
-  shopName = 'Sri Murugan Stores',
-  distanceM = 11,
-  accuracyM = 12,
-  zoneRadiusM = 75,
-  verdictTitle = 'Corroborated',
-  verdictSubtitle = 'QR and GPS agree',
-}: GpsCheckinMapProps) {
+export function GpsCheckinMap({ shopName, result, distanceM, accuracyM, zoneRadiusM = 75 }: GpsCheckinMapProps) {
+  const measured = distanceM !== null, inside = measured && (result === 'match' || result === 'weak'), outside = measured && !inside;
+  const status = !measured ? (result === 'no_outlet_location' ? 'SHOP LOCATION NOT SAVED' : 'NO LOCATION')
+    : `${result === 'match' ? 'LOCATED' : result === 'weak' ? 'WEAK SIGNAL' : 'TOO FAR'}${accuracyM === null ? '' : ` · ±${Math.round(accuracyM)} M`}`;
+  const you = measured ? `YOU · ${far(distanceM)}` : '';
+  const statusColor = result === 'match' ? color.green : color.red;
   if (Platform.OS === 'web') {
     return (
       <div className="t360-gps-wrap">
@@ -367,11 +325,9 @@ export function GpsCheckinMap({
             <circle className="t360-ripple" cx="184" cy="140" r="96" fill="none" stroke="#65A30D" strokeWidth="2" />
             <circle className="t360-center-pulse" cx="184" cy="140" r="8" fill="#FBBF24" />
 
-            {/* Walking trail */}
-            <path className="t360-trail" d="M30 204 L150 185 L198 128" />
-
-            {/* Dashed link line from user to center */}
-            <line className="t360-link-line" x1="198" y1="128" x2="184" y2="140" stroke="#0E1712" strokeWidth="1.75" />
+            {/* Walking trail, and the dashed line from the person to the shop */}
+            {inside && <path className="t360-trail" d="M30 204 L150 185 L198 128" />}
+            {inside && <line className="t360-link-line" x1="198" y1="128" x2="184" y2="140" stroke="#0E1712" strokeWidth="1.75" />}
 
             {/* Shop pin */}
             <g className="t360-pin">
@@ -379,11 +335,14 @@ export function GpsCheckinMap({
               <circle cx="184" cy="125" r="6" fill="#A3E635" />
             </g>
 
-            {/* User marker walking along the trail */}
-            <g className="t360-user-motion">
-              <circle className="t360-halo" cx="0" cy="0" r="12" fill="rgba(163, 230, 53, 0.38)" />
-              <circle cx="0" cy="0" r="7" fill="#A3E635" stroke="#FFFFFF" strokeWidth="3" />
-            </g>
+            {/* The person: walks to the shop when inside the zone, stands outside it when too far */}
+            {inside && (
+              <g className="t360-user-motion">
+                <circle className="t360-halo" cx="0" cy="0" r="12" fill="rgba(163, 230, 53, 0.38)" />
+                <circle cx="0" cy="0" r="7" fill="#A3E635" stroke="#FFFFFF" strokeWidth="3" />
+              </g>
+            )}
+            {outside && <circle cx="308" cy="236" r="7" fill="#B42318" stroke="#FFFFFF" strokeWidth="3" />}
           </svg>
 
           {/* Status overlays */}
@@ -391,24 +350,10 @@ export function GpsCheckinMap({
             <span className="t360-spinner" />
             FINDING YOU
           </div>
-          <div className="t360-pill t360-located">LOCATED · ±{accuracyM} M</div>
+          <div className="t360-pill t360-located" style={{ color: statusColor }}>{status}</div>
           <div className="t360-pill t360-shop-label">{shopName}</div>
-          <div className="t360-pill t360-you-label">YOU · {distanceM} M</div>
+          {measured && <div className="t360-pill t360-you-label" style={outside ? { top: 196, left: 'auto', right: 12, background: '#FFFFFF', color: color.red } : undefined}>{you}</div>}
           <div className="t360-pill t360-zone">{zoneRadiusM} m zone</div>
-        </div>
-
-        {/* Verdict card slides up at 3.1s */}
-        <div className="t360-verdict">
-          <div className="t360-verdict-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </div>
-          <div>
-            <div className="t360-verdict-title">{verdictTitle}</div>
-            <div className="t360-verdict-sub">{verdictSubtitle}</div>
-          </div>
         </div>
       </div>
     );
@@ -438,32 +383,26 @@ export function GpsCheckinMap({
           <Circle cx={60} cy={190} r={5} fill="#7C8F82" />
           <Circle cx={184} cy={140} r={96} fill="rgba(163,230,53,0.14)" stroke="#4D7C0F" strokeWidth={1.5} strokeDasharray="6 6" />
           <Path d="M184 140 L184 44 A96 96 0 0 1 252 72 Z" fill="url(#rg)" />
-          <Path d="M30 204 L150 185 L198 128" fill="none" stroke="rgba(63,98,18,0.52)" strokeWidth={3} strokeLinecap="round" />
-          <Line x1={198} y1={128} x2={184} y2={140} stroke="#0E1712" strokeWidth={1.75} strokeDasharray="4 4" />
+          {inside && <Path d="M30 204 L150 185 L198 128" fill="none" stroke="rgba(63,98,18,0.52)" strokeWidth={3} strokeLinecap="round" />}
+          {inside && <Line x1={198} y1={128} x2={184} y2={140} stroke="#0E1712" strokeWidth={1.75} strokeDasharray="4 4" />}
           <Path d="M184 144 C184 144 166 131 166 121 A18 18 0 1 1 202 121 C202 131 184 144 184 144 Z" fill="#0E1712" />
           <Circle cx={184} cy={125} r={6} fill="#A3E635" />
-          <Circle cx={198} cy={128} r={7} fill="#A3E635" stroke="#FFFFFF" strokeWidth={3} />
+          {inside && <Circle cx={198} cy={128} r={7} fill="#A3E635" stroke="#FFFFFF" strokeWidth={3} />}
+          {outside && <Circle cx={308} cy={236} r={7} fill="#B42318" stroke="#FFFFFF" strokeWidth={3} />}
         </Svg>
         <View style={[ns.pill, { top: 12, left: 12, backgroundColor: '#FFFFFF' }]}>
-          <T v="monoStrong" c={color.green}>LOCATED · ±{accuracyM} M</T>
+          <T v="monoStrong" c={statusColor}>{status}</T>
         </View>
         <View style={[ns.pill, { top: 62, left: '28%', backgroundColor: color.night }]}>
           <T v="smallStrong" c={color.white}>{shopName}</T>
         </View>
-        <View style={[ns.pill, { top: 110, left: '60%', backgroundColor: color.brand }]}>
-          <T v="monoStrong" c={color.brandInk}>YOU · {distanceM} M</T>
-        </View>
+        {measured && (
+          <View style={[ns.pill, outside ? { top: 196, right: 12, backgroundColor: '#FFFFFF' } : { top: 110, left: '60%', backgroundColor: color.brand }]}>
+            <T v="monoStrong" c={outside ? color.red : color.brandInk}>{you}</T>
+          </View>
+        )}
         <View style={[ns.pill, { bottom: 12, left: 12, backgroundColor: 'rgba(255,255,255,0.9)' }]}>
           <T v="monoStrong" c={color.ink}>{zoneRadiusM} m zone</T>
-        </View>
-      </View>
-      <View style={ns.verdict}>
-        <View style={ns.verdictIcon}>
-          <Icon as={ShieldCheck} size={22} c={color.brandInk} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <T v="bodyStrong" c={color.white}>{verdictTitle}</T>
-          <T v="small" c={color.nightMuted}>{verdictSubtitle}</T>
         </View>
       </View>
     </View>
@@ -485,24 +424,5 @@ const ns = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
-  },
-  verdict: {
-    marginTop: 12,
-    backgroundColor: color.night,
-    borderWidth: 1,
-    borderColor: 'rgba(163,230,53,0.32)',
-    borderRadius: radius.md,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  verdictIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: color.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
