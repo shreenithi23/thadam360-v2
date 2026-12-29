@@ -36,14 +36,6 @@ You won't be standing in the shop when you try this, so on the scan screen tap *
 6. The owner confirms on WhatsApp or on the BDM's phone.
 7. Sign in as the manager to see the visit and its evidence.
 
-## What is real and what is not
-
-The outlets, BDMs, billing and past visits all come from the four supplied files, in `server/seed/`. I removed the phone number columns because the app doesn't use them and they shouldn't be in a code repository. The import stops if any row goes missing or the billing total doesn't match.
-
-**Made up:** six visits on 31 July 2026 (Chennai, Vellore and Thanjavur), just so the manager screens are not empty. Each of those notes starts with "Example visit".
-
-The data ends on 31 July 2026, so the app's calendar starts there. Once that day has passed, the manager screens show the last day that had visits.
-
 ## What I assumed
 
 **About visits**
