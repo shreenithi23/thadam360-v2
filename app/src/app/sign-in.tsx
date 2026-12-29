@@ -59,12 +59,13 @@ export default function SignIn() {
             <Primary label="Sign in" icon={ArrowRight} onPress={go} disabled={!ready} busy={busy} />
             <TextButton label={manager ? 'I am a BDM' : 'Sign in as a manager'} onPress={() => { setManager(!manager); setError(null); }} style={{ marginTop: space.x1 }} />
           </View>
-          <View style={{ marginTop: space.x2 }}>
-            <More label="Server address" open={!base}>
+          {/* Only a phone build that was given no server ever sees this. */}
+          {!base && <View style={{ marginTop: space.x2 }}>
+            <More label="Server address" open>
               <Field label="Address" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.20:4000" hint="Your தடம்360 server prints this when it starts." />
               <Secondary label="Save address" disabled={url === base} onPress={() => setBase(url)} />
             </More>
-          </View>
+          </View>}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

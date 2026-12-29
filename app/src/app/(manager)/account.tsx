@@ -22,7 +22,7 @@ export default function Account() {
   useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
-  const { signOut, base } = useSession();
+  const { signOut } = useSession();
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -92,11 +92,6 @@ export default function Account() {
           {done && <Notice icon={CircleCheck} tone="neutral" title={done} />}
           {JOBS.map((j) => <Secondary key={j[0]} label={j[1]} disabled={busy} onPress={() => run(j)} />)}
         </View>
-      </More>
-
-      <More label="Server address">
-        <T v="smallStrong">{base}</T>
-        <T v="small" c={color.slate} style={{ marginTop: 4 }}>Sign out to change it.</T>
       </More>
 
       <View style={s.footer}>

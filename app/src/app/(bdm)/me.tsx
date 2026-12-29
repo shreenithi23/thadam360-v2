@@ -35,7 +35,7 @@ export default function Me() {
   useTheme();
   const router = useRouter();
   const inset = useSafeAreaInsets();
-  const { session, signOut, base, demo, shopGps, setShopGps } = useSession();
+  const { session, signOut, demo, shopGps, setShopGps } = useSession();
   const { waiting, failed } = useOutbox();
   const { plan } = usePlan();
   const visits = useApi(VISITS);
@@ -195,11 +195,6 @@ export default function Me() {
           {shopGps && <T v="small" c={color.slate}>The app sends the shop’s location and does not ask your browser. It is marked as fake, so these visits are never "Proven".</T>}
         </Section>
       )}
-
-      <More label="Server address">
-        <T v="smallStrong">{base}</T>
-        <T v="small" c={color.slate} style={{ marginTop: 4 }}>Sign out to change it.</T>
-      </More>
 
       <View style={s.footer}>
         <Secondary label="Sign out" icon={LogOut} onPress={() => (waiting.length ? setLeaving(true) : signOut())} />

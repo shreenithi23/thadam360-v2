@@ -42,7 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       const [saved, url, h, gps] = await Promise.all([vault.get('session'), AsyncStorage.getItem('base'), AsyncStorage.getItem('health'), AsyncStorage.getItem('shopGps')]);
-      const session = saved ? JSON.parse(saved) : null, base = url ?? guessBase(), known = h ? JSON.parse(h) : null;
+      const session = saved ? JSON.parse(saved) : null, base = guessBase() || url || '', known = h ? JSON.parse(h) : null;
       if (known) syncClock(new Date(Date.now() + Math.round((Date.parse(known.time) - Date.now()) / 86_400_000) * 86_400_000).toISOString());
       connect(base, session, ended);
       if (session) await Promise.race([health(), new Promise((r) => setTimeout(r, 2500))]);
