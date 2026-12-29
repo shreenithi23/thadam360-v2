@@ -26,12 +26,6 @@ You won't be standing in the shop when you try this, so on the scan screen tap *
 
 `npm run reset` deletes all visits and loads the supplied files again. Stop the app first; if it is still running, the reset stops with a message and changes nothing.
 
-## One row to look at
-
-Sign in as `BDM002`, open **Outlets** and search `OA0812`. The app opens `OA0169` Meenakshi Traders instead, and that is on purpose.
-
-In the supplied file `OA0169` has never billed, so on its own it looks like a new shop that needs an introduction. But `OA0812`, "Meenakshi Traders - Branch", is the same shop entered twice, and it billed ₹45 lakh in July. If the app missed this, the BDM would walk in and introduce the range to one of our good customers. So the app shows it as one growing shop and tells the BDM to check stock and take the next order.
-
 ## A five-minute walk through
 
 1. Sign in as `BDM002`. Today's stops each have a reason, such as "No billing since April".
